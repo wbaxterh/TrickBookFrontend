@@ -7,7 +7,7 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -30,8 +30,9 @@ import {
   addTrickToList,
   createTrickList,
   getCategories,
-  getTricks,
+  getTrickPage,
   getUserTrickLists,
+  TRICK_PAGE_SIZE,
 } from '@/lib/api/trickbook';
 import { useThemeContext } from '@/lib/providers/ThemeProvider';
 import { useAuthStore } from '@/lib/stores/authStore';
@@ -58,7 +59,10 @@ export default function TrickBookScreen() {
 
   // Trickipedia state
   const [tricks, setTricks] = useState<Trick[]>([]);
-  const [filteredTricks, setFilteredTricks] = useState<Trick[]>([]);
+  const request = useRef<AbortController | null>(null);
+  const nextOffset = useRef<number | null>(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -81,21 +85,46 @@ export default function TrickBookScreen() {
   const [selectedTrick, setSelectedTrick] = useState<Trick | null>(null);
 
   // Fetch tricks
-  const fetchTricks = useCallback(async () => {
-    setTricksLoading(true);
-    try {
-      const params: { category?: string; search?: string } = {};
-      if (selectedCategory) params.category = selectedCategory;
-      if (searchQuery) params.search = searchQuery;
-
-      const data = await getTricks(params);
-      setTricks(data);
-      setFilteredTricks(data);
-    } catch (_error) {
-    } finally {
-      setTricksLoading(false);
-    }
-  }, [selectedCategory, searchQuery]);
+  const fetchTricks = useCallback(
+    async (reset = false) => {
+      if (reset) {
+        request.current?.abort();
+        nextOffset.current = 0;
+        setTricks([]);
+        setTricksLoading(true);
+      } else if (request.current || nextOffset.current === null) {
+        return;
+      }
+      const offset = nextOffset.current ?? 0;
+      const controller = new AbortController();
+      request.current = controller;
+      setLoadingMore(!reset);
+      setLoadFailed(false);
+      try {
+        const data = await getTrickPage(
+          { category: selectedCategory || undefined, search: searchQuery.trim() },
+          offset,
+          controller.signal,
+        );
+        if (controller.signal.aborted) return;
+        nextOffset.current = data.length === TRICK_PAGE_SIZE ? offset + data.length : null;
+        setTricks((previous) => {
+          const merged = new Map(previous.map((item) => [item._id, item]));
+          for (const item of data) merged.set(item._id, item);
+          return [...merged.values()];
+        });
+      } catch (_error) {
+        if (!controller.signal.aborted) setLoadFailed(true);
+      } finally {
+        if (request.current === controller) {
+          request.current = null;
+          setTricksLoading(false);
+          setLoadingMore(false);
+        }
+      }
+    },
+    [selectedCategory, searchQuery],
+  );
 
   // Fetch categories
   const fetchCategories = useCallback(async () => {
@@ -126,17 +155,15 @@ export default function TrickBookScreen() {
   // Initial fetch
   useEffect(() => {
     fetchCategories();
-    fetchTricks();
-  }, [fetchCategories, fetchTricks]);
+  }, [fetchCategories]);
 
   // Refetch when tab changes
   useEffect(() => {
     if (activeTab === 'trickipedia') {
-      fetchTricks();
-    } else if (activeTab === 'mylists') {
-      fetchMyLists();
+      fetchTricks(true);
+      return () => request.current?.abort();
     }
-  }, [activeTab, fetchMyLists, fetchTricks]);
+  }, [activeTab, fetchTricks]);
 
   // Refetch lists when screen gains focus (e.g., after deleting a list)
   useFocusEffect(
@@ -147,26 +174,10 @@ export default function TrickBookScreen() {
     }, [activeTab, fetchMyLists]),
   );
 
-  // Filter tricks by search
-  useEffect(() => {
-    if (!searchQuery) {
-      setFilteredTricks(tricks);
-    } else {
-      const filtered = tricks.filter(
-        (trick) =>
-          trick.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          trick.description?.toLowerCase().includes(searchQuery.toLowerCase()),
-      );
-      setFilteredTricks(filtered);
-    }
-  }, [searchQuery, tricks]);
-
   // Handle category filter
   const handleCategorySelect = (category: string | null) => {
     setSelectedCategory(category);
     setFilterModalVisible(false);
-    // Refetch with new category
-    setTimeout(() => fetchTricks(), 100);
   };
 
   // Handle create list
@@ -294,7 +305,22 @@ export default function TrickBookScreen() {
             </View>
           ) : (
             <FlatList
-              data={filteredTricks}
+              data={tricks}
+              onEndReached={() => {
+                if (!loadFailed) fetchTricks();
+              }}
+              onEndReachedThreshold={0.5}
+              ListFooterComponent={
+                loadFailed ? (
+                  <Pressable accessibilityRole="button" onPress={() => fetchTricks()}>
+                    <Text style={[styles.emptyText, { color: theme.text }]}>
+                      Could not load tricks. Tap to retry.
+                    </Text>
+                  </Pressable>
+                ) : loadingMore ? (
+                  <ActivityIndicator color={colors.primary} />
+                ) : null
+              }
               keyExtractor={(item) => item._id}
               renderItem={renderTrickCard}
               numColumns={2}
@@ -302,13 +328,15 @@ export default function TrickBookScreen() {
               contentContainerStyle={styles.gridContent}
               showsVerticalScrollIndicator={false}
               ListEmptyComponent={
-                <View style={styles.emptyContainer}>
-                  <Ionicons name="search-outline" size={64} color={theme.textSecondary} />
-                  <Text style={[styles.emptyTitle, { color: theme.text }]}>No tricks found</Text>
-                  <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-                    Try adjusting your search or filters
-                  </Text>
-                </View>
+                loadFailed || loadingMore ? null : (
+                  <View style={styles.emptyContainer}>
+                    <Ionicons name="search-outline" size={64} color={theme.textSecondary} />
+                    <Text style={[styles.emptyTitle, { color: theme.text }]}>No tricks found</Text>
+                    <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
+                      Try adjusting your search or filters
+                    </Text>
+                  </View>
+                )
               }
             />
           )}
