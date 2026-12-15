@@ -8,26 +8,36 @@ import type { Category, Trick, TrickList, TrickStatus } from '@/types/trickbook'
 
 const API_BASE = API_CONFIG.baseUrl;
 
-// Fetch all tricks from Trickipedia
+export const TRICK_PAGE_SIZE = 50;
+
+export async function getTrickPage(
+  params: {
+    category?: string;
+    difficulty?: string;
+    search?: string;
+  },
+  skip: number,
+  signal?: AbortSignal,
+): Promise<Trick[]> {
+  const query = new URLSearchParams();
+  if (params.category) query.append('category', params.category);
+  if (params.difficulty) query.append('difficulty', params.difficulty);
+  if (params.search) query.append('search', params.search);
+  query.append('limit', String(TRICK_PAGE_SIZE));
+  query.append('skip', String(skip));
+  const response = await fetch(`${API_BASE}/trickipedia?${query}`, { signal });
+  if (!response.ok) throw new Error('Failed to fetch tricks');
+  return response.json();
+}
+
+// First page for callers that only need a preview.
 export async function getTricks(params?: {
   category?: string;
   difficulty?: string;
   search?: string;
 }): Promise<Trick[]> {
   try {
-    const queryParams = new URLSearchParams();
-    if (params?.category) queryParams.append('category', params.category);
-    if (params?.difficulty) queryParams.append('difficulty', params.difficulty);
-    if (params?.search) queryParams.append('search', params.search);
-
-    const url = `${API_BASE}/trickipedia${queryParams.toString() ? `?${queryParams}` : ''}`;
-    const response = await fetch(url);
-
-    if (!response.ok) {
-      throw new Error('Failed to fetch tricks');
-    }
-
-    return response.json();
+    return await getTrickPage(params || {}, 0);
   } catch (_error) {
     return [];
   }
