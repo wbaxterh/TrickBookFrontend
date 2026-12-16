@@ -6,7 +6,7 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -22,7 +22,6 @@ import { getEvents, type TrickEvent } from '@/lib/api/events';
 import { formatEventDate, formatEventLocation, isUpcoming } from '@/lib/eventFormat';
 import { useThemeContext } from '@/lib/providers/ThemeProvider';
 
-const SPORTS = ['', 'skateboarding', 'snowboarding', 'bmx', 'skiing', 'surfing'];
 const SPORT_LABELS: Record<string, string> = {
   '': 'All',
   skateboarding: 'Skate',
@@ -30,7 +29,12 @@ const SPORT_LABELS: Record<string, string> = {
   bmx: 'BMX',
   skiing: 'Ski',
   surfing: 'Surf',
+  rollerblading: 'Rollerblading',
+  scooter: 'Scooter',
+  wakeboarding: 'Wakeboarding',
+  mtb: 'MTB',
 };
+const SPORTS = Object.keys(SPORT_LABELS);
 const DATES: { key: string; label: string }[] = [
   { key: '', label: 'Any time' },
   { key: 'weekend', label: 'This weekend' },
@@ -114,6 +118,10 @@ export function EventsDiscovery({ embedded = false }: { embedded?: boolean }) {
   const { theme } = useThemeContext();
   const [query, setQuery] = useState('');
   const [sport, setSport] = useState('');
+  const { sport: initialSport } = useLocalSearchParams<{ sport?: string }>();
+  useEffect(() => {
+    if (initialSport && SPORTS.includes(initialSport)) setSport(initialSport);
+  }, [initialSport]);
   const [date, setDate] = useState('');
   const [events, setEvents] = useState<TrickEvent[]>([]);
   const [cursor, setCursor] = useState<string | number | null>(null);

@@ -22,15 +22,6 @@ import { Button, IconButton } from '@/components/ui';
 import { useThemeContext } from '@/lib/providers/ThemeProvider';
 import { useAuthStore } from '@/lib/stores/authStore';
 
-const SPORTS = [
-  { id: 'skateboard', emoji: '🛹', label: 'Skateboard' },
-  { id: 'snowboard', emoji: '🏂', label: 'Snowboard' },
-  { id: 'bmx', emoji: '🚲', label: 'BMX' },
-  { id: 'scooter', emoji: '🛴', label: 'Scooter' },
-  { id: 'rollerblade', emoji: '⛸️', label: 'Rollerblade' },
-  { id: 'surfing', emoji: '🏄', label: 'Surfing' },
-];
-
 export default function RegisterScreen() {
   const { theme, colors } = useThemeContext();
   const { register, isLoading: authLoading } = useAuthStore();
@@ -40,16 +31,9 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [selectedSports, setSelectedSports] = useState<string[]>([]);
   const [localLoading, setLocalLoading] = useState(false);
 
   const isLoading = authLoading || localLoading;
-
-  const toggleSport = (sportId: string) => {
-    setSelectedSports((prev) =>
-      prev.includes(sportId) ? prev.filter((id) => id !== sportId) : [...prev, sportId],
-    );
-  };
 
   const handleNext = () => {
     if (step === 1) {
@@ -75,23 +59,18 @@ export default function RegisterScreen() {
         Alert.alert('Error', 'Password must be at least 5 characters');
         return;
       }
-      setStep(3);
+      void handleRegister();
     }
   };
 
   const handleRegister = async () => {
-    if (selectedSports.length === 0) {
-      Alert.alert('Error', 'Please select at least one sport');
-      return;
-    }
-
     setLocalLoading(true);
     try {
       await register({
         name: name.trim(),
         email: email.trim().toLowerCase(),
         password,
-        sports: selectedSports,
+        sports: [],
       });
       // AuthGate will handle navigation when isAuthenticated changes
     } catch (error: any) {
@@ -226,53 +205,6 @@ export default function RegisterScreen() {
           </>
         );
 
-      case 3:
-        return (
-          <>
-            <View style={styles.header}>
-              <Text style={[styles.title, { color: theme.text }]}>Pick your sports</Text>
-              <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-                Select all that apply
-              </Text>
-            </View>
-
-            <View style={styles.sportsGrid}>
-              {SPORTS.map((sport) => {
-                const isSelected = selectedSports.includes(sport.id);
-                return (
-                  <Pressable
-                    key={sport.id}
-                    style={[
-                      styles.sportCard,
-                      {
-                        backgroundColor: isSelected ? `${colors.primary}20` : theme.surface,
-                        borderColor: isSelected ? colors.primary : theme.border,
-                      },
-                    ]}
-                    onPress={() => toggleSport(sport.id)}
-                    disabled={isLoading}
-                  >
-                    <Text style={styles.sportEmoji}>{sport.emoji}</Text>
-                    <Text
-                      style={[
-                        styles.sportLabel,
-                        { color: isSelected ? colors.primary : theme.text },
-                      ]}
-                    >
-                      {sport.label}
-                    </Text>
-                    {isSelected && (
-                      <View style={[styles.checkmark, { backgroundColor: colors.primary }]}>
-                        <Ionicons name="checkmark" size={12} color="#000000" />
-                      </View>
-                    )}
-                  </Pressable>
-                );
-              })}
-            </View>
-          </>
-        );
-
       default:
         return null;
     }
@@ -303,7 +235,7 @@ export default function RegisterScreen() {
 
           {/* Progress Indicator */}
           <View style={styles.progressContainer}>
-            {[1, 2, 3].map((s) => (
+            {[1, 2].map((s) => (
               <View
                 key={s}
                 style={[
@@ -326,10 +258,10 @@ export default function RegisterScreen() {
               size="lg"
               fullWidth
               loading={isLoading}
-              onPress={step < 3 ? handleNext : handleRegister}
+              onPress={handleNext}
               disabled={isLoading}
             >
-              {step < 3 ? 'Continue' : 'Create Account'}
+              {step === 1 ? 'Continue' : 'Create Account'}
             </Button>
           </View>
 
