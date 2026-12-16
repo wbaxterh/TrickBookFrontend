@@ -10,7 +10,7 @@ import { apiClient } from '@/lib/api/client';
 const INSTALLATION_KEY = 'analytics.installationId';
 const QUEUE_KEY = 'analytics.pendingEvents.v1';
 const MAX_QUEUE = 200;
-const SESSION_ID = Crypto.randomUUID();
+export const SESSION_ID = Crypto.randomUUID();
 let queueLock: Promise<void> = Promise.resolve();
 
 export type UpdatePolicy = {
