@@ -10,7 +10,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { SoftAskSheet } from '@/components/notifications/SoftAskSheet';
+import { RiderSetup } from '@/components/RiderSetup';
 import { VersionUpdateGate } from '@/components/system/VersionUpdateGate';
 import { colors } from '@/constants/colors';
 import { flushAnalytics, track, trackScreen } from '@/lib/analytics';
@@ -182,7 +182,9 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   return (
     <>
       {children}
-      <SoftAskSheet ready={notificationsReady && isAuthenticated} />
+      {isAuthenticated && authToken && segments[0] !== '(auth)' && (
+        <RiderSetup key={authToken} notificationsReady={notificationsReady} />
+      )}
       <VersionUpdateGate safeToPrompt={safeToPrompt} />
     </>
   );

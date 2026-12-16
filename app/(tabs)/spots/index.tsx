@@ -6,7 +6,7 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -128,10 +128,14 @@ export default function SpotsScreen() {
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedSport, setSelectedSport] = useState('all');
+  const [sportTypes, setSportTypes] = useState<SportType[]>([]);
+  const { sport } = useLocalSearchParams<{ sport?: string }>();
+  useEffect(() => {
+    if (sport && sportTypes.some((item) => item.value === sport)) setSelectedSport(sport);
+  }, [sport, sportTypes]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [spots, setSpots] = useState<Spot[]>([]);
-  const [sportTypes, setSportTypes] = useState<SportType[]>([]);
   const [spotCategories, setSpotCategories] = useState<SpotCategory[]>([ALL_SPOT_CATEGORY]);
   // Shop pins overlaid on the map when the "Shops" or "All" filter is active.
   const [shopMapPins, setShopMapPins] = useState<Shop[]>([]);
@@ -243,9 +247,8 @@ export default function SpotsScreen() {
     setSpotForListModal(spot);
   };
 
-  // Get user location on mount and center map
-  useEffect(() => {
-    (async () => {
+  const centerOnRider = async () => {
+    try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status === 'granted') {
         const location = await Location.getCurrentPositionAsync({});
@@ -265,9 +268,11 @@ export default function SpotsScreen() {
           },
           500,
         );
-      }
-    })();
-  }, []);
+      } else Alert.alert('Location is off', 'You can still browse spots on the map.');
+    } catch {
+      Alert.alert('Could not find your location', 'Try again or browse the map.');
+    }
+  };
 
   // Fetch sport types and spot categories on mount
   useEffect(() => {
@@ -802,7 +807,7 @@ export default function SpotsScreen() {
                     style={styles.map}
                     provider={PROVIDER_GOOGLE}
                     customMapStyle={isDark ? darkMapStyle : []}
-                    showsUserLocation
+                    showsUserLocation={!!userLocation}
                     showsMyLocationButton={false}
                     initialRegion={
                       userLocation
@@ -993,7 +998,9 @@ export default function SpotsScreen() {
                     {/* Center on user button */}
                     <Pressable
                       style={[styles.mapControlButton, { backgroundColor: YELLOW }]}
+                      accessibilityLabel="Use my location"
                       onPress={() => {
+                        if (!userLocation) return void centerOnRider();
                         if (userLocation) {
                           mapRef.current?.animateToRegion(
                             {

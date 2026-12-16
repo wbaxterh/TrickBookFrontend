@@ -123,7 +123,9 @@ function CouchView({ theme, colors, onSwitchTab }: CouchViewProps) {
 
   // Group the catalog into per-sport rows (largest first) so all videos are
   // browsable even when curated collections don't exist yet.
+  const { sport: preferred } = useLocalSearchParams<{ sport?: string }>();
   const sportRows = useMemo(() => {
+    const first = preferred === 'surfing' ? 'surf' : preferred;
     const groups = new Map<string, CouchVideo[]>();
     for (const video of recentVideos) {
       const sport = video.sportTypes?.[0] ?? 'Other';
@@ -133,9 +135,13 @@ function CouchView({ theme, colors, onSwitchTab }: CouchViewProps) {
     }
     return Array.from(groups.entries())
       .map(([sport, videos]) => ({ sport, videos }))
-      .filter((row) => row.videos.length >= 2)
-      .sort((a, b) => b.videos.length - a.videos.length);
-  }, [recentVideos]);
+      .filter((row) => row.videos.length >= 2 || row.sport === first)
+      .sort(
+        (a, b) =>
+          Number(b.sport === first) - Number(a.sport === first) ||
+          b.videos.length - a.videos.length,
+      );
+  }, [recentVideos, preferred]);
 
   // Rotate the hero across the whole catalog instead of always showing the one
   // DB-flagged featured video. Pick a random film that has a poster (and
