@@ -8,12 +8,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { router, Stack, useRootNavigationState, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, AppState, Linking, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { RiderSetup } from '@/components/RiderSetup';
 import { VersionUpdateGate } from '@/components/system/VersionUpdateGate';
 import { colors } from '@/constants/colors';
 import { flushAnalytics, track, trackScreen } from '@/lib/analytics';
+import { captureCampaign, clearCampaign } from '@/lib/analytics/signup';
 import {
   bootstrapNotifications,
   handleColdStartTap,
@@ -55,6 +56,25 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, isLoading } = useAuthStore();
   const segments = useSegments();
   const navigationState = useRootNavigationState();
+  useEffect(() => {
+    let active = true;
+    const receive = (url: string | null) => {
+      if (active && !useAuthStore.getState().isAuthenticated) captureCampaign(url);
+    };
+    const subscription = Linking.addEventListener('url', ({ url }) => receive(url));
+    Linking.getInitialURL()
+      .then(receive)
+      .catch(() => {});
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isAuthenticated) clearCampaign();
+  }, [isAuthenticated]);
+
   const [hasCheckedAuth, setHasCheckedAuth] = useState(false);
   const [notificationsReady, setNotificationsReady] = useState(false);
   const appState = useRef(AppState.currentState);

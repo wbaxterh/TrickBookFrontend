@@ -4,6 +4,8 @@
  */
 
 import { ENDPOINTS } from '@/constants/api';
+import { SESSION_ID } from '@/lib/analytics';
+import { clearCampaign, signupAttribution } from '@/lib/analytics/signup';
 import { apiClient } from './client';
 
 // Types
@@ -86,6 +88,7 @@ export async function login(
 
   // Store the token
   await apiClient.setToken(response.token);
+  clearCampaign();
 
   // Decode JWT to get user info (basic info is in the token)
   const tokenPayload = decodeJWT(response.token);
@@ -104,12 +107,25 @@ export async function login(
 /**
  * Register a new user
  */
-export async function register(data: RegisterData): Promise<RegisterResponse> {
-  const response = await apiClient.post<RegisterResponse>(ENDPOINTS.auth.register, data, {
-    skipAuth: true,
-  });
-
-  return response;
+export async function register(
+  data: RegisterData,
+): Promise<{ user: RegisterResponse; serverTracksSignup: boolean }> {
+  const post = (body: RegisterData) =>
+    apiClient.post<RegisterResponse>(ENDPOINTS.auth.register, body, { skipAuth: true });
+  const payload = { ...data, signupAttribution: signupAttribution(SESSION_ID) };
+  try {
+    const user = await post(payload);
+    clearCampaign();
+    return { user, serverTracksSignup: true };
+  } catch (error) {
+    // Legacy Joi rejects this field before account creation. Never retry ambiguous failures.
+    const problem = error as { status?: number; message?: string };
+    if (problem?.status !== 400 || problem.message !== '"signupAttribution" is not allowed')
+      throw error;
+    const user = await post(data);
+    clearCampaign();
+    return { user, serverTracksSignup: false };
+  }
 }
 
 /**
@@ -138,7 +154,7 @@ export async function logout(): Promise<void> {
 export async function googleSignIn(tokenId: string): Promise<{ token: string; user: User }> {
   const response = await apiClient.post<{ token: string }>(
     ENDPOINTS.auth.googleAuth,
-    { tokenId },
+    { tokenId, signupAttribution: signupAttribution(SESSION_ID) },
     { skipAuth: true },
   );
 
@@ -148,6 +164,7 @@ export async function googleSignIn(tokenId: string): Promise<{ token: string; us
 
   // Store the token
   await apiClient.setToken(response.token);
+  clearCampaign();
 
   // Decode JWT to get user info
   const tokenPayload = decodeJWT(response.token);
@@ -175,6 +192,7 @@ export async function appleSignIn(
   const response = await apiClient.post<{ token: string }>(
     ENDPOINTS.auth.appleAuth,
     {
+      signupAttribution: signupAttribution(SESSION_ID),
       identityToken,
       fullName: fullName ? `${fullName.givenName || ''} ${fullName.familyName || ''}`.trim() : null,
       email,
@@ -188,6 +206,7 @@ export async function appleSignIn(
 
   // Store the token
   await apiClient.setToken(response.token);
+  clearCampaign();
 
   // Decode JWT to get user info
   const tokenPayload = decodeJWT(response.token);

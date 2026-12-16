@@ -133,7 +133,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       // Register the user
-      const _registeredUser = await authApi.register(data);
+      const { serverTracksSignup } = await authApi.register(data);
 
       // After registration, automatically log them in
       const { token, user } = await authApi.login(data.email, data.password);
@@ -150,7 +150,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         isAuthenticated: true,
         error: null,
       });
-      track('signup_completed', { method: 'email' }).catch(() => {});
+      if (!serverTracksSignup) track('signup_completed', { method: 'email' }).catch(() => {});
     } catch (error: any) {
       const errorMessage = error?.message || 'Registration failed. Please try again.';
       set({ error: errorMessage });
