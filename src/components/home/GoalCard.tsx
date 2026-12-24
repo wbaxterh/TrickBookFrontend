@@ -20,7 +20,7 @@ interface GoalCardProps {
   onUpdate?: () => void;
 }
 
-export function GoalCard({ trickName, status, progress = 0, onUpdate }: GoalCardProps) {
+export function GoalCard({ trickName, status, progress, onUpdate }: GoalCardProps) {
   const { theme, colors } = useThemeContext();
 
   const getStatusConfig = () => {
@@ -49,13 +49,15 @@ export function GoalCard({ trickName, status, progress = 0, onUpdate }: GoalCard
       <Text style={[styles.statusLabel, { color: statusConfig.color }]}>{statusConfig.label}</Text>
 
       {/* Progress Bar */}
-      <View style={styles.progressContainer}>
-        <ProgressBar
-          progress={status === 'landed' || status === 'mastered' ? 100 : progress}
-          status={status}
-          height={4}
-        />
-      </View>
+      {progress !== undefined && (
+        <View style={styles.progressContainer}>
+          <ProgressBar
+            progress={status === 'landed' || status === 'mastered' ? 100 : progress}
+            status={status}
+            height={4}
+          />
+        </View>
+      )}
 
       {/* Update Button */}
       <Pressable

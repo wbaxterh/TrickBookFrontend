@@ -17,6 +17,7 @@ export interface User {
   email: string;
   imageUri?: string | null;
   sports?: string[];
+  onboarding?: import('@/lib/riderFocus').Onboarding | null;
   subscription?: {
     status: 'free' | 'active' | 'canceled' | 'past_due';
     plan: 'free' | 'premium';
@@ -258,22 +259,24 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   refreshUser: async () => {
+    const initial = get().user;
+    const initialToken = get().token;
     try {
       const token = await apiClient.getToken();
       if (!token) return;
 
       // Fetch fresh user data from server
       const user = await authApi.getCurrentUser();
+      if (get().user !== initial || get().token !== token) return;
 
       // Update local storage
-      await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user), SECURE_STORE_OPTIONS);
-
       set({ user });
+      await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user), SECURE_STORE_OPTIONS);
     } catch (error: any) {
       // Only logout on 403 (forbidden) — a clear signal the account is blocked/deleted.
       // Don't logout on 401 because transient token read failures or network issues
       // can cause false 401s, permanently locking the user out.
-      if (error?.status === 403) {
+      if (error?.status === 403 && initialToken && get().token === initialToken) {
         get().logout();
       }
     }

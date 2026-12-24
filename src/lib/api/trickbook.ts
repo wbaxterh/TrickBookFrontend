@@ -91,26 +91,27 @@ export async function getCategories(): Promise<Category[]> {
 
 // Fetch user's trick lists
 export async function getUserTrickLists(userId: string, token: string): Promise<TrickList[]> {
-  try {
-    // Backend uses /listings for trick lists
-    const url = `${API_BASE}/listings?userId=${userId}`;
+  return loadUserTrickLists(userId, token).catch(() => []);
+}
 
-    const response = await fetch(url, {
-      headers: {
-        'x-auth-token': token,
-      },
-    });
+export async function loadUserTrickLists(userId: string, token: string): Promise<TrickList[]> {
+  // Backend uses /listings for trick lists
+  const url = `${API_BASE}/listings?userId=${userId}`;
 
-    if (!response.ok) {
-      const _errorText = await response.text();
-      throw new Error('Failed to fetch trick lists');
-    }
+  const response = await fetch(url, {
+    headers: {
+      'x-auth-token': token,
+    },
+  });
 
-    const data = await response.json();
-    return data;
-  } catch (_error) {
-    return [];
+  if (!response.ok) {
+    const _errorText = await response.text();
+    throw new Error('Failed to fetch trick lists');
   }
+
+  const data = await response.json();
+  if (!Array.isArray(data)) throw new Error('Invalid list response');
+  return data;
 }
 
 // Create a new trick list

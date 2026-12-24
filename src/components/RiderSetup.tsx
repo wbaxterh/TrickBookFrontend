@@ -7,43 +7,35 @@ import { ENDPOINTS } from '@/constants/api';
 import { track } from '@/lib/analytics';
 import { apiClient } from '@/lib/api/client';
 import { useThemeContext } from '@/lib/providers/ThemeProvider';
+import { type Goal, goalRoute, goals, type Onboarding, sports } from '@/lib/riderFocus';
 import { useAuthStore } from '@/lib/stores/authStore';
 
-const sports = {
-  skateboarding: 'Skateboarding',
-  snowboarding: 'Snowboarding',
-  skiing: 'Skiing',
-  bmx: 'BMX',
-  mtb: 'Mountain biking',
-  scooter: 'Scooter',
-  rollerblading: 'Rollerblading',
-  surfing: 'Surfing',
-  wakeboarding: 'Wakeboarding',
-};
-const goals = {
-  tricks: 'Learn tricks',
-  spots: 'Find spots',
-  events: 'Find events',
-  videos: 'Watch videos',
-};
-type Profile = { id: string; sports?: string[]; onboarding?: { status: string } };
+type Profile = { id: string; sports?: string[]; onboarding?: Onboarding | null };
 
 export function RiderSetup({ notificationsReady }: { notificationsReady: boolean }) {
   const { theme, colors } = useThemeContext();
   const [view, setView] = useState<'loading' | 'invite' | 'form' | 'closed'>('loading');
   const [picks, setPicks] = useState<string[]>([]);
-  const [goal, setGoal] = useState<string | null>(null);
+  const [goal, setGoal] = useState<Goal | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const active = useRef(false);
   const lock = useRef(false);
   useEffect(() => {
     active.current = true;
+    const initial = useAuthStore.getState().user;
     let cancelled = false;
     apiClient
       .get<Profile>(ENDPOINTS.user.me, { timeout: 8000 })
       .then((profile) => {
         if (cancelled) return;
+        if (
+          profile.id &&
+          profile.id === (initial?.id || initial?._id) &&
+          useAuthStore.getState().user === initial
+        ) {
+          useAuthStore.getState().updateUser(profile);
+        }
         if (
           !profile.id ||
           profile.sports?.length ||
@@ -78,9 +70,13 @@ export function RiderSetup({ notificationsReady }: { notificationsReady: boolean
       if (!active.current) return;
       if (
         result.onboarding?.status !== (skip ? 'skipped' : 'completed') ||
-        (!skip && !picks.every((id) => result.sports?.includes(id)))
+        (!skip &&
+          (result.onboarding?.goal !== goal || !picks.every((id, i) => result.sports?.[i] === id)))
       )
         throw new Error('Unconfirmed preferences');
+      useAuthStore
+        .getState()
+        .updateUser({ onboarding: result.onboarding, ...(!skip ? { sports: result.sports } : {}) });
     } catch (error) {
       if (!active.current) return;
       lock.current = false;
@@ -95,21 +91,7 @@ export function RiderSetup({ notificationsReady }: { notificationsReady: boolean
       skip ? 'onboarding_skipped' : 'onboarding_saved',
       skip ? {} : { sport_count: picks.length, goal: goal ?? 'none' },
     ).catch(() => {});
-    if (skip) return;
-    useAuthStore.getState().updateUser({ sports: picks });
-    const sport = picks[0];
-    const pathname =
-      goal === 'tricks'
-        ? '/(tabs)/trickbook'
-        : goal === 'events'
-          ? '/(tabs)/events'
-          : goal === 'videos'
-            ? '/(tabs)/media'
-            : '/(tabs)/spots';
-    router.navigate({
-      pathname,
-      params: { sport, tab: goal === 'videos' ? 'couch' : 'trickipedia' },
-    });
+    if (!skip && goal) router.navigate(goalRoute(goal, picks[0]));
   }
   if (view === 'closed') return <SoftAskSheet ready={notificationsReady} />;
   if (view === 'loading') return null;
@@ -191,9 +173,12 @@ export function RiderSetup({ notificationsReady }: { notificationsReady: boolean
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             {Object.entries(goals).map(([id, label]) =>
-              choice(id, label, goal === id, () => setGoal(goal === id ? null : id)),
+              choice(id, label, goal === id, () => setGoal(goal === id ? null : (id as Goal))),
             )}
           </View>
+          <Text style={{ color: theme.textSecondary }}>
+            You can change your focus on Home anytime.
+          </Text>
         </ScrollView>
         {failed && (
           <Text accessibilityRole="alert" style={{ paddingHorizontal: 20, color: theme.text }}>

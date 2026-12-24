@@ -118,11 +118,20 @@ export function EventsDiscovery({ embedded = false }: { embedded?: boolean }) {
   const { theme } = useThemeContext();
   const [query, setQuery] = useState('');
   const [sport, setSport] = useState('');
-  const { sport: initialSport } = useLocalSearchParams<{ sport?: string }>();
-  useEffect(() => {
-    if (initialSport && SPORTS.includes(initialSport)) setSport(initialSport);
-  }, [initialSport]);
+  const { sport: initialSport, focusRequest } = useLocalSearchParams<{
+    sport?: string;
+    focusRequest?: string;
+  }>();
   const [date, setDate] = useState('');
+  useEffect(() => {
+    if (focusRequest) {
+      setQuery('');
+      setDate('');
+      setSport(initialSport && SPORTS.includes(initialSport) ? initialSport : '');
+      return;
+    }
+    if (initialSport && SPORTS.includes(initialSport)) setSport(initialSport);
+  }, [initialSport, focusRequest]);
   const [events, setEvents] = useState<TrickEvent[]>([]);
   const [cursor, setCursor] = useState<string | number | null>(null);
   const [total, setTotal] = useState<number | null>(null);

@@ -13,7 +13,7 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -73,7 +73,8 @@ function isComplete(trick: TrickListItem): boolean {
 }
 
 export default function TrickListDetailScreen() {
-  const { listId } = useLocalSearchParams<{ listId: string }>();
+  const { listId, focusTrick } = useLocalSearchParams<{ listId: string; focusTrick?: string }>();
+  const opened = useRef<string | null>(null);
   const { theme } = useThemeContext();
   const { token, user } = useAuthStore();
 
@@ -118,6 +119,15 @@ export default function TrickListDetailScreen() {
   useEffect(() => {
     loadList();
   }, [loadList]);
+  useEffect(() => {
+    if (!focusTrick || loading || list?._id !== listId || opened.current === focusTrick) return;
+    opened.current = focusTrick;
+    const match = list.tricks.find((t) => t._id === focusTrick);
+    if (match) {
+      setSelectedTrick(match);
+      setDetailModalVisible(true);
+    }
+  }, [focusTrick, listId, list, loading]);
 
   // Toggle status between To Do and Complete
   const handleToggleStatus = async (trick: TrickListItem) => {

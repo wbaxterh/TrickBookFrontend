@@ -129,10 +129,18 @@ export default function SpotsScreen() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedSport, setSelectedSport] = useState('all');
   const [sportTypes, setSportTypes] = useState<SportType[]>([]);
-  const { sport } = useLocalSearchParams<{ sport?: string }>();
+  const { sport, focusRequest } = useLocalSearchParams<{ sport?: string; focusRequest?: string }>();
   useEffect(() => {
+    if (focusRequest) {
+      setSearchQuery('');
+      setSelectedCategory('all');
+      setSelectedSpot(null);
+      setActiveTab('allSpots');
+      setSelectedSport(sport && sportTypes.some((item) => item.value === sport) ? sport : 'all');
+      return;
+    }
     if (sport && sportTypes.some((item) => item.value === sport)) setSelectedSport(sport);
-  }, [sport, sportTypes]);
+  }, [sport, sportTypes, focusRequest]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [spots, setSpots] = useState<Spot[]>([]);

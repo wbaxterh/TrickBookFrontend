@@ -47,7 +47,7 @@ type TabType = 'trickipedia' | 'mylists';
 export default function TrickBookScreen() {
   const { theme, colors, isDark } = useThemeContext();
   const { user, token } = useAuthStore();
-  const params = useLocalSearchParams<{ tab?: string; sport?: string }>();
+  const params = useLocalSearchParams<{ tab?: string; sport?: string; focusRequest?: string }>();
 
   // Use dark charcoal for text/icons in light mode, bright yellow in dark mode
   const accentColor = isDark ? brandColors.primary : brandColors.primaryText;
@@ -67,14 +67,14 @@ export default function TrickBookScreen() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   useEffect(() => {
-    if (!params.sport) return;
-    const match = categories.find(
-      (c) =>
-        c.name.toLowerCase().replace(/\s/g, '') ===
-        (params.sport === 'mtb' ? 'mountainbiking' : params.sport),
-    );
-    if (match) setSelectedCategory(match.name);
-  }, [params.sport, categories]);
+    if (!params.sport && !params.focusRequest) return;
+    const match =
+      categories.find((c) => c.name.toLowerCase().replace(/\s/g, '') === params.sport) ??
+      (params.sport === 'mtb'
+        ? categories.find((c) => /^mountain\s*biking$/i.test(c.name))
+        : undefined);
+    setSelectedCategory(match?.name ?? null);
+  }, [params.sport, params.focusRequest, categories]);
   const [tricksLoading, setTricksLoading] = useState(true);
 
   // My Lists state
@@ -156,10 +156,9 @@ export default function TrickBookScreen() {
 
   // Handle tab param changes
   useEffect(() => {
-    if (params.tab === 'mylists') {
-      setActiveTab('mylists');
-    }
-  }, [params.tab]);
+    if (params.tab === 'mylists' || params.tab === 'trickipedia') setActiveTab(params.tab);
+    if (params.focusRequest) setSearchQuery('');
+  }, [params.tab, params.focusRequest]);
 
   // Initial fetch
   useEffect(() => {

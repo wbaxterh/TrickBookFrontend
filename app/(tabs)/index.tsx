@@ -4,7 +4,7 @@
  *
  * Layout:
  * - Header: Avatar + "Yo, {name}!" + messages icon (badge) + settings icon
- * - Primary Actions: 3 large cards (Trickipedia, Find a Spot, View Media)
+ * - Next session: editable rider focus
  * - Companion Widget: Kaori AI companion quick-launch
  * - Current Goals: Horizontal scroll of GoalCards
  * - Feed CTA: Banner to browse the feed
@@ -12,8 +12,8 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -25,44 +25,20 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ActionCard, ActivityCard, CompanionWidget, FeedCTA, GoalCard } from '@/components/home';
+import { ActivityCard, CompanionWidget, FeedCTA, GoalCard } from '@/components/home';
+import { NextSession } from '@/components/home/NextSession';
 import { GlobalSearch } from '@/components/search/GlobalSearch';
 import { Avatar, Card, CountBadge, IconButton, SectionHeader } from '@/components/ui';
 import { colors as brandColors } from '@/constants/colors';
 import { apiClient } from '@/lib/api/client';
 import { getMyHomies, type Homie } from '@/lib/api/homies';
 import { getUnreadCount } from '@/lib/api/messages';
-import { getUserTrickLists } from '@/lib/api/trickbook';
+import { loadUserTrickLists } from '@/lib/api/trickbook';
 import { type ActivityItem, getHomieActivity } from '@/lib/api/user';
 import { useThemeContext } from '@/lib/providers/ThemeProvider';
+import { unfinished } from '@/lib/riderFocus';
 import { useAuthStore } from '@/lib/stores/authStore';
-import type { TrickList, TrickListItem } from '@/types/trickbook';
-
-// Transform trick status from backend to GoalCard format
-function mapTrickStatus(
-  status?: string,
-  checked?: string,
-): 'learning' | 'landed' | 'notStarted' | 'mastered' {
-  if (status === 'Learning') return 'learning';
-  if (status === 'Landed') return 'landed';
-  if (status === 'Mastered') return 'mastered';
-  if (checked === 'Complete') return 'landed';
-  return 'notStarted';
-}
-
-// Get progress percentage based on status
-function getStatusProgress(status: 'learning' | 'landed' | 'notStarted' | 'mastered'): number {
-  switch (status) {
-    case 'mastered':
-      return 100;
-    case 'landed':
-      return 100;
-    case 'learning':
-      return 50;
-    default:
-      return 0;
-  }
-}
+import type { TrickList } from '@/types/trickbook';
 
 interface Bot {
   _id: string;
@@ -73,10 +49,40 @@ interface Bot {
 }
 
 export default function HomeScreen() {
+  const id = useAuthStore((state) => state.user?.id || state.user?._id);
+  return id ? <RiderHome key={id} account={id} /> : null;
+}
+function RiderHome({ account }: { account: string }) {
   const { theme, colors, isDark } = useThemeContext();
   const { user, token } = useAuthStore();
 
   const [trickLists, setTrickLists] = useState<TrickList[]>([]);
+  const [listError, setListError] = useState(false);
+  const [listsReady, setListsReady] = useState(false);
+  const request = useRef(0);
+  const refreshLists = useCallback(async () => {
+    if (!token) return;
+    const id = ++request.current;
+    try {
+      const data = await loadUserTrickLists(account, token);
+      if (id === request.current) {
+        setTrickLists(data);
+        setListError(false);
+      }
+    } catch {
+      if (id === request.current) setListError(true);
+    } finally {
+      if (id === request.current) setListsReady(true);
+    }
+  }, [account, token]);
+  useFocusEffect(
+    useCallback(() => {
+      refreshLists();
+      return () => {
+        request.current++;
+      };
+    }, [refreshLists]),
+  );
   const [homies, setHomies] = useState<Homie[]>([]);
   const [homieActivity, setHomieActivity] = useState<
     (ActivityItem & { userName?: string; userImage?: string })[]
@@ -90,19 +96,18 @@ export default function HomeScreen() {
 
   // Fetch data on mount
   const fetchData = useCallback(async () => {
-    if (!user?.id || !token) return;
+    if (!token) return;
 
     try {
-      const [listsData, homiesData, unreadData, botsData] = await Promise.all([
-        getUserTrickLists(user.id, token).catch(() => []),
+      const [homiesData, unreadData, botsData] = await Promise.all([
         getMyHomies().catch(() => []),
         getUnreadCount().catch(() => 0),
         apiClient.get<Bot[]>('/bot-chat/bots').catch(() => []),
       ]);
 
-      setTrickLists(listsData);
       setHomies(homiesData);
       setUnreadCount(unreadData);
+      setLoading(false);
 
       const bots = Array.isArray(botsData) ? botsData : [];
       setCompanion(bots[0] || null);
@@ -129,7 +134,7 @@ export default function HomeScreen() {
     } finally {
       setLoading(false);
     }
-  }, [user?.id, token]);
+  }, [token]);
 
   useEffect(() => {
     fetchData();
@@ -137,28 +142,12 @@ export default function HomeScreen() {
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await fetchData();
+    await Promise.all([fetchData(), refreshLists()]);
     setRefreshing(false);
-  }, [fetchData]);
+  }, [fetchData, refreshLists]);
 
   // Extract current goals from trick lists
-  const currentGoals = trickLists
-    .flatMap((list: TrickList) =>
-      (list.tricks || []).map((trick: TrickListItem) => ({
-        id: trick._id,
-        listId: list._id,
-        name: trick.name,
-        status: mapTrickStatus(trick.status, trick.checked),
-        progress: getStatusProgress(mapTrickStatus(trick.status, trick.checked)),
-        timestamp: trick.updatedAt || trick.createdAt || list.updatedAt || list.createdAt || '',
-      })),
-    )
-    .sort((a, b) => {
-      const timeA = a.timestamp ? new Date(a.timestamp).getTime() : 0;
-      const timeB = b.timestamp ? new Date(b.timestamp).getTime() : 0;
-      return timeB - timeA;
-    })
-    .slice(0, 5);
+  const currentGoals = unfinished(trickLists).slice(0, 5);
 
   // Get user display name and avatar
   const displayName = user?.name || 'Rider';
@@ -263,25 +252,12 @@ export default function HomeScreen() {
           <GlobalSearch query={searchQuery} />
         ) : (
           <>
-            {/* Primary Action Cards */}
-            <View style={styles.actionsRow}>
-              <ActionCard
-                icon="book"
-                label="Trickipedia"
-                sublabel="Learn new tricks"
-                onPress={() => router.push('/(tabs)/trickbook')}
-              />
-              <ActionCard
-                icon="location"
-                label="Find a Spot"
-                sublabel="Explore nearby"
-                onPress={() => router.push('/(tabs)/spots')}
-              />
-              <ActionCard
-                icon="play-circle"
-                label="View Media"
-                sublabel="Watch & explore"
-                onPress={() => router.push('/(tabs)/media')}
+            <View style={styles.sectionPadded}>
+              <NextSession
+                account={account}
+                sport={user?.sports?.[0]}
+                onboarding={user?.onboarding}
+                next={listError ? undefined : currentGoals[0]}
               />
             </View>
 
@@ -323,7 +299,19 @@ export default function HomeScreen() {
                 />
               </View>
 
-              {currentGoals.length > 0 ? (
+              {!listsReady ? (
+                <ActivityIndicator color={colors.primary} />
+              ) : listError ? (
+                <Pressable
+                  accessibilityRole="button"
+                  style={styles.sectionPadded}
+                  onPress={refreshLists}
+                >
+                  <Text style={{ color: theme.text, paddingVertical: 14 }}>
+                    Couldn’t load your lists. Tap to retry.
+                  </Text>
+                </Pressable>
+              ) : currentGoals.length > 0 ? (
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
@@ -333,10 +321,12 @@ export default function HomeScreen() {
                     <GoalCard
                       key={goal.id}
                       trickName={goal.name}
-                      status={goal.status}
-                      progress={goal.progress}
+                      status={goal.learning ? 'learning' : 'notStarted'}
                       onUpdate={() => {
-                        router.push(`/(tabs)/trickbook/list/${goal.listId}`);
+                        router.push({
+                          pathname: '/(tabs)/trickbook/list/[listId]',
+                          params: { listId: goal.listId, focusTrick: goal.id },
+                        });
                       }}
                     />
                   ))}
@@ -347,7 +337,7 @@ export default function HomeScreen() {
                     <View style={styles.emptyState}>
                       <Ionicons name="list-outline" size={40} color={theme.textSecondary} />
                       <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-                        No tricks tracked yet. Start adding tricks to your TrickBook!
+                        No open tricks. Pick something to work on next.
                       </Text>
                       <Pressable
                         style={[styles.emptyButton, { backgroundColor: colors.primary }]}
