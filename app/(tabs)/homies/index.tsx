@@ -81,7 +81,7 @@ export default function HomiesScreen() {
 
   // Data state
   const [companions, setCompanions] = useState<
-    Array<{ _id: string; name: string; bio?: string; imageUri?: string }>
+    Array<{ _id: string; name: string; bio?: string; imageUri?: string; botCharacter?: string }>
   >([]);
   const [homies, setHomies] = useState<Homie[]>([]);
   const [discoverableUsers, setDiscoverableUsers] = useState<Homie[]>([]);
@@ -369,7 +369,14 @@ export default function HomiesScreen() {
                     <Pressable
                       key={bot._id}
                       style={[styles.card, { backgroundColor: theme.surface }]}
-                      onPress={() => router.push(`/(tabs)/homies/bot-chat/${bot._id}`)}
+                      onPress={() =>
+                        bot.botCharacter === 'kaori'
+                          ? router.push({
+                              pathname: '/kaori',
+                              params: { botId: bot._id, history: '1' },
+                            })
+                          : router.push(`/(tabs)/homies/bot-chat/${bot._id}`)
+                      }
                     >
                       <View style={styles.avatarContainer}>
                         {bot.imageUri ? (
@@ -400,7 +407,14 @@ export default function HomiesScreen() {
                       </View>
                       <Pressable
                         style={[styles.messageActionButton, { backgroundColor: YELLOW }]}
-                        onPress={() => router.push(`/(tabs)/homies/bot-chat/${bot._id}`)}
+                        onPress={() =>
+                          bot.botCharacter === 'kaori'
+                            ? router.push({
+                                pathname: '/kaori',
+                                params: { botId: bot._id, history: '1' },
+                              })
+                            : router.push(`/(tabs)/homies/bot-chat/${bot._id}`)
+                        }
                       >
                         <Ionicons name="chatbubble" size={18} color={DARK} />
                       </Pressable>

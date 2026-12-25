@@ -25,6 +25,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CompanionWidget, GoalCard } from '@/components/home';
+import { AskKaori } from '@/components/home/AskKaori';
 import { Discover } from '@/components/home/Discover';
 import { NextSession } from '@/components/home/NextSession';
 import { GlobalSearch } from '@/components/search/GlobalSearch';
@@ -104,6 +105,8 @@ function RiderHome({ account }: { account: string }) {
     }, [account, refreshing]),
   );
   const [searchQuery, setSearchQuery] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
+  const kaori = companion?.botCharacter === 'kaori' ? companion : null;
   const searching = searchQuery.trim().length > 0;
 
   // Fetch data on mount
@@ -169,6 +172,7 @@ function RiderHome({ account }: { account: string }) {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
@@ -208,6 +212,14 @@ function RiderHome({ account }: { account: string }) {
           </Pressable>
 
           <View style={styles.headerRight}>
+            <IconButton
+              icon={showSearch ? 'close' : 'search-outline'}
+              variant="secondary"
+              onPress={() => {
+                setShowSearch(!showSearch);
+                setSearchQuery('');
+              }}
+            />
             <View style={styles.iconWithBadge}>
               <IconButton
                 icon="chatbubble-outline"
@@ -228,24 +240,28 @@ function RiderHome({ account }: { account: string }) {
           </View>
         </View>
 
-        {/* Global search — one box across tricks, spots, riders, events, films */}
-        <View style={styles.searchBar}>
-          <Ionicons name="search" size={20} color={theme.textSecondary} />
-          <TextInput
-            style={[styles.searchInput, { color: theme.text }]}
-            placeholder="Search TrickBook"
-            placeholderTextColor={theme.textSecondary}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            autoCapitalize="none"
-            returnKeyType="search"
-          />
-          {searchQuery.length > 0 && (
-            <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
-              <Ionicons name="close-circle" size={20} color={theme.textSecondary} />
-            </Pressable>
-          )}
-        </View>
+        {kaori && !showSearch ? (
+          <AskKaori bot={kaori} account={account} />
+        ) : (
+          <View style={styles.searchBar}>
+            <Ionicons name="search" size={20} color={theme.textSecondary} />
+            <TextInput
+              style={[styles.searchInput, { color: theme.text }]}
+              placeholder="Search TrickBook"
+              autoFocus={showSearch}
+              placeholderTextColor={theme.textSecondary}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              autoCapitalize="none"
+              returnKeyType="search"
+            />
+            {searchQuery.length > 0 && (
+              <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
+                <Ionicons name="close-circle" size={20} color={theme.textSecondary} />
+              </Pressable>
+            )}
+          </View>
+        )}
 
         {searching ? (
           <GlobalSearch query={searchQuery} />
@@ -255,11 +271,6 @@ function RiderHome({ account }: { account: string }) {
               <NextSession
                 cover={cover}
                 onFocus={setFocus}
-                onCoach={
-                  companion && /kaori/i.test(companion.botCharacter ?? companion.name)
-                    ? () => router.push(`/(tabs)/homies/bot-chat/${companion._id}`)
-                    : undefined
-                }
                 account={account}
                 sport={user?.sports?.[0]}
                 onboarding={user?.onboarding}
@@ -294,7 +305,14 @@ function RiderHome({ account }: { account: string }) {
                   }
                 }}
                 // Secondary button always offers the text chat.
-                onChat={() => companion && router.push(`/(tabs)/homies/bot-chat/${companion._id}`)}
+                onChat={() =>
+                  kaori
+                    ? router.push({
+                        pathname: '/kaori',
+                        params: { botId: kaori._id, history: '1' },
+                      })
+                    : companion && router.push(`/(tabs)/homies/bot-chat/${companion._id}`)
+                }
               />
             </View>
 
