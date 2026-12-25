@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useThemeContext } from '@/lib/providers/ThemeProvider';
 import {
   focusFor,
@@ -15,6 +15,9 @@ import {
 } from '@/lib/riderFocus';
 
 type Props = {
+  cover?: string;
+  onFocus?: (value: Goal | null) => void;
+  onCoach?: () => void;
   account: string;
   onboarding?: Onboarding | null;
   sport?: string;
@@ -27,8 +30,8 @@ const copy = {
   videos: ['Pick a film', 'Open Couch'],
 };
 
-export function NextSession({ account, onboarding, sport, next }: Props) {
-  const { theme, colors } = useThemeContext();
+export function NextSession({ account, onboarding, sport, next, cover, onFocus, onCoach }: Props) {
+  const { theme: palette, colors } = useThemeContext();
   const key = `home-focus:v1:${account}`;
   const [pin, setPin] = useState<Goal | null>(null);
   const [ready, setReady] = useState(false);
@@ -70,18 +73,50 @@ export function NextSession({ account, onboarding, sport, next }: Props) {
   }
   const goal = focusFor(onboarding, !!next, choice ?? pin);
   const resume = goal === 'tricks' ? next : undefined;
+  const [broken, setBroken] = useState<string>();
+  const poster = !editing && !!goal && !!cover && broken !== cover;
+  useEffect(() => {
+    if (ready) onFocus?.(goal);
+  }, [goal, onFocus, ready]);
+  const theme = poster
+    ? { ...palette, text: '#fff', textSecondary: '#f5f5f5', surface: '#101114', border: '#101114' }
+    : palette;
   const sportName = sportLabel(sport);
   const open = (target: Goal) => router.navigate(goalRoute(target, sport));
   if (!ready) return null;
   return (
     <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+      {poster && (
+        <View style={styles.cover} pointerEvents="none">
+          <Image
+            accessible={false}
+            source={{ uri: cover }}
+            onError={() => setBroken(cover)}
+            style={styles.photo}
+          />
+          <Image
+            accessible={false}
+            resizeMode="stretch"
+            source={require('../../../assets/images/session-shade.png')}
+            style={styles.photo}
+          />
+        </View>
+      )}
       <View style={styles.row}>
-        <Text style={[styles.kicker, { color: theme.textSecondary }]}>NEXT SESSION</Text>
+        <Text
+          style={[
+            styles.kicker,
+            { color: poster ? '#ffef49' : theme.textSecondary },
+            poster && styles.label,
+          ]}
+        >
+          NEXT SESSION
+        </Text>
         {goal && (
           <Pressable
             accessibilityRole="button"
             disabled={busy}
-            style={styles.touch}
+            style={[styles.touch, poster && styles.focus]}
             onPress={() => setEditing(!editing)}
           >
             <Text style={{ color: theme.text, fontWeight: '700' }}>
@@ -126,8 +161,8 @@ export function NextSession({ account, onboarding, sport, next }: Props) {
         <>
           <Text
             accessibilityRole="header"
-            numberOfLines={2}
-            style={[styles.title, { color: theme.text }]}
+            numberOfLines={3}
+            style={[styles.title, poster && styles.headline, { color: theme.text }]}
           >
             {resume?.name ?? copy[goal][0]}
           </Text>
@@ -154,15 +189,6 @@ export function NextSession({ account, onboarding, sport, next }: Props) {
               {resume ? 'Resume trick' : copy[goal][1]}
             </Text>
           </Pressable>
-          {resume && (
-            <Pressable
-              accessibilityRole="button"
-              style={styles.touch}
-              onPress={() => open('tricks')}
-            >
-              <Text style={{ color: theme.text }}>Browse Trickipedia</Text>
-            </Pressable>
-          )}
           {choice && (
             <View style={styles.row}>
               <Pressable
@@ -187,6 +213,13 @@ export function NextSession({ account, onboarding, sport, next }: Props) {
           )}
         </>
       )}
+      {!poster && onCoach && !editing && (
+        <Pressable accessibilityRole="button" style={styles.touch} onPress={onCoach}>
+          <Text style={{ fontWeight: '700', color: palette.text }}>
+            Ask Kaori for a session idea →
+          </Text>
+        </Pressable>
+      )}
       {error && (
         <Text accessibilityRole="alert" style={{ color: theme.text }}>
           Couldn’t access your pinned focus. Try again.
@@ -197,9 +230,27 @@ export function NextSession({ account, onboarding, sport, next }: Props) {
 }
 
 const styles = StyleSheet.create({
+  cover: { position: 'absolute', left: 0, right: 0, top: 0, height: 278 },
+  photo: { width: '100%', height: '100%', position: 'absolute' },
+  focus: { backgroundColor: '#101114bf', borderRadius: 22, paddingHorizontal: 14 },
+  label: {
+    backgroundColor: '#101114d9',
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+  },
+  headline: {
+    marginTop: 97,
+    fontSize: 30,
+    letterSpacing: -0.9,
+    textShadowColor: '#000',
+    textShadowRadius: 7,
+    textShadowOffset: { width: 0, height: 1 },
+  },
   card: {
+    overflow: 'hidden',
     paddingHorizontal: 18,
-    paddingTop: 6,
+    paddingTop: 12,
     paddingBottom: 16,
     borderRadius: 20,
     borderWidth: 1,

@@ -7,8 +7,7 @@
  * - Next session: editable rider focus
  * - Companion Widget: Kaori AI companion quick-launch
  * - Current Goals: Horizontal scroll of GoalCards
- * - Feed CTA: Banner to browse the feed
- * - Homie Activity: Horizontal scroll
+ * - Personalized film and event discovery
  */
 
 import { Ionicons } from '@expo/vector-icons';
@@ -25,17 +24,19 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ActivityCard, CompanionWidget, FeedCTA, GoalCard } from '@/components/home';
+import { CompanionWidget, GoalCard } from '@/components/home';
+import { Discover } from '@/components/home/Discover';
 import { NextSession } from '@/components/home/NextSession';
 import { GlobalSearch } from '@/components/search/GlobalSearch';
 import { Avatar, Card, CountBadge, IconButton, SectionHeader } from '@/components/ui';
 import { colors as brandColors } from '@/constants/colors';
 import { apiClient } from '@/lib/api/client';
-import { getMyHomies, type Homie } from '@/lib/api/homies';
+import { type FeedPost, getUserPosts } from '@/lib/api/feed';
 import { getUnreadCount } from '@/lib/api/messages';
 import { loadUserTrickLists } from '@/lib/api/trickbook';
-import { type ActivityItem, getHomieActivity } from '@/lib/api/user';
+import { ownCover } from '@/lib/homePicks';
 import { useThemeContext } from '@/lib/providers/ThemeProvider';
+import type { Goal } from '@/lib/riderFocus';
 import { unfinished } from '@/lib/riderFocus';
 import { useAuthStore } from '@/lib/stores/authStore';
 import type { TrickList } from '@/types/trickbook';
@@ -83,14 +84,25 @@ function RiderHome({ account }: { account: string }) {
       };
     }, [refreshLists]),
   );
-  const [homies, setHomies] = useState<Homie[]>([]);
-  const [homieActivity, setHomieActivity] = useState<
-    (ActivityItem & { userName?: string; userImage?: string })[]
-  >([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [companion, setCompanion] = useState<Bot | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [focus, setFocus] = useState<Goal | null>(null);
+  const [uploads, setUploads] = useState<FeedPost[]>([]);
+  const sport = user?.sports?.[0];
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      if (!refreshing)
+        getUserPosts(account, { limit: 12 }).then(({ posts }) => {
+          if (live) setUploads(posts || []);
+        });
+      return () => {
+        live = false;
+      };
+    }, [account, refreshing]),
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const searching = searchQuery.trim().length > 0;
 
@@ -99,37 +111,18 @@ function RiderHome({ account }: { account: string }) {
     if (!token) return;
 
     try {
-      const [homiesData, unreadData, botsData] = await Promise.all([
-        getMyHomies().catch(() => []),
+      const [unreadData, botsData] = await Promise.all([
         getUnreadCount().catch(() => 0),
         apiClient.get<Bot[]>('/bot-chat/bots').catch(() => []),
       ]);
 
-      setHomies(homiesData);
       setUnreadCount(unreadData);
       setLoading(false);
 
       const bots = Array.isArray(botsData) ? botsData : [];
-      setCompanion(bots[0] || null);
-
-      // Fetch homie activity if we have homies
-      if (homiesData.length > 0) {
-        const homieIds = homiesData.map((h) => h._id);
-        const activities = await getHomieActivity(homieIds, 10).catch(() => []);
-
-        const enrichedActivities = activities.map((activity) => {
-          const homie = homiesData.find(
-            (h) => h._id === activity.data?.userId || h._id === (activity as any).userId,
-          );
-          return {
-            ...activity,
-            userName: homie?.name,
-            userImage: homie?.imageUri || undefined,
-          };
-        });
-
-        setHomieActivity(enrichedActivities);
-      }
+      setCompanion(
+        bots.find((bot) => /kaori/i.test(bot.botCharacter ?? bot.name)) || bots[0] || null,
+      );
     } catch (_error) {
     } finally {
       setLoading(false);
@@ -148,6 +141,12 @@ function RiderHome({ account }: { account: string }) {
 
   // Extract current goals from trick lists
   const currentGoals = unfinished(trickLists).slice(0, 5);
+  const cover = ownCover(
+    uploads,
+    account,
+    sport,
+    focus === 'tricks' ? currentGoals[0]?.name : undefined,
+  );
 
   // Get user display name and avatar
   const displayName = user?.name || 'Rider';
@@ -254,6 +253,13 @@ function RiderHome({ account }: { account: string }) {
           <>
             <View style={styles.sectionPadded}>
               <NextSession
+                cover={cover}
+                onFocus={setFocus}
+                onCoach={
+                  companion && /kaori/i.test(companion.botCharacter ?? companion.name)
+                    ? () => router.push(`/(tabs)/homies/bot-chat/${companion._id}`)
+                    : undefined
+                }
                 account={account}
                 sport={user?.sports?.[0]}
                 onboarding={user?.onboarding}
@@ -261,6 +267,12 @@ function RiderHome({ account }: { account: string }) {
               />
             </View>
 
+            <Discover
+              account={account}
+              sports={user?.sports}
+              focus={focus}
+              refreshing={refreshing}
+            />
             {/* Companion Widget */}
             <View style={styles.sectionPadded}>
               <CompanionWidget
@@ -350,92 +362,6 @@ function RiderHome({ account }: { account: string }) {
                 </View>
               )}
             </View>
-
-            {/* Feed CTA */}
-            <View style={styles.sectionPadded}>
-              <FeedCTA onPress={() => router.push('/(tabs)/media?tab=feed')} />
-            </View>
-
-            {/* Homie Activity - Horizontal Scroll */}
-            <View style={styles.section}>
-              <View style={styles.sectionHeaderPadded}>
-                <SectionHeader
-                  title="Homie Activity"
-                  action={{
-                    label: 'See All',
-                    onPress: () => router.push('/(tabs)/homies'),
-                  }}
-                />
-              </View>
-
-              {homieActivity.length > 0 ? (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.activityScroll}
-                >
-                  {homieActivity.map((activity, index) => {
-                    const activityType =
-                      activity.type === 'post'
-                        ? 'added'
-                        : activity.type === 'spot'
-                          ? 'spot'
-                          : 'added';
-                    const subject =
-                      activity.data?.caption || activity.data?.name || activity.action || 'content';
-
-                    return (
-                      <ActivityCard
-                        key={`${activity.data?._id || index}-${index}`}
-                        user={{
-                          id: (activity as any).userId || '',
-                          name: activity.userName || 'Homie',
-                          imageUri: activity.userImage,
-                        }}
-                        activityType={activityType}
-                        subject={subject}
-                        timestamp={activity.createdAt}
-                        onPress={() => {
-                          if (activity.type === 'post' && activity.data?._id) {
-                            router.push(`/(tabs)/media/post/${activity.data._id}`);
-                          } else if (activity.type === 'spot' && activity.data?._id) {
-                            router.push(`/(tabs)/spots/${activity.data._id}`);
-                          }
-                        }}
-                      />
-                    );
-                  })}
-                </ScrollView>
-              ) : homies.length > 0 ? (
-                <View style={styles.sectionPadded}>
-                  <Card padding="lg">
-                    <View style={styles.emptyState}>
-                      <Ionicons name="time-outline" size={40} color={theme.textSecondary} />
-                      <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-                        No recent activity from your homies
-                      </Text>
-                    </View>
-                  </Card>
-                </View>
-              ) : (
-                <View style={styles.sectionPadded}>
-                  <Card padding="lg">
-                    <View style={styles.emptyState}>
-                      <Ionicons name="people-outline" size={40} color={theme.textSecondary} />
-                      <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-                        Connect with homies to see their activity here
-                      </Text>
-                      <Pressable
-                        style={[styles.emptyButton, { backgroundColor: colors.primary }]}
-                        onPress={() => router.push('/(tabs)/homies')}
-                      >
-                        <Text style={styles.emptyButtonText}>Find Homies</Text>
-                      </Pressable>
-                    </View>
-                  </Card>
-                </View>
-              )}
-            </View>
           </>
         )}
       </ScrollView>
@@ -490,6 +416,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   searchBar: {
+    marginHorizontal: 20,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,

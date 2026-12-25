@@ -30,23 +30,32 @@ import {
   getVideo,
   type StreamUrlResponse,
 } from '@/lib/api/couch';
+import { historyFor, logFilm } from '@/lib/filmHistory';
 import { useThemeContext } from '@/lib/providers/ThemeProvider';
+import { useAuthStore } from '@/lib/stores/authStore';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const YELLOW = '#FCF150';
 const DARK = '#1a1a1a';
 
 // Separate component for HLS video player
-function HLSVideoPlayer({ url }: { url: string }) {
+type Playback = (signal: 'played' | 'finished') => void;
+function HLSVideoPlayer({ url, onSignal }: { url: string; onSignal: Playback }) {
   const player = useVideoPlayer(url, (p) => {
     p.loop = false;
   });
 
   useEffect(() => {
-    if (player) {
-      player.play();
-    }
-  }, [player]);
+    const started = player.addListener('playingChange', ({ isPlaying }) => {
+      if (isPlaying) onSignal('played');
+    });
+    const ended = player.addListener('playToEnd', () => onSignal('finished'));
+    player.play();
+    return () => {
+      started.remove();
+      ended.remove();
+    };
+  }, [player, onSignal]);
 
   // Lock to landscape when entering fullscreen (Couch videos are always horizontal)
   const handleFullscreenEnter = async () => {
@@ -108,20 +117,27 @@ function getYouTubeId(url?: string | null): string | null {
 // YouTube playback via an iframe in a WebView. The bulk of the Couch catalog is
 // YouTube-sourced (no Bunny/Drive stream), so this is the primary player. Using
 // an HTML wrapper with baseUrl set makes inline autoplay reliable on iOS.
-function YouTubeVideoPlayer({ videoId }: { videoId: string }) {
+function YouTubeVideoPlayer({ videoId, onSignal }: { videoId: string; onSignal: Playback }) {
   const html = `<!DOCTYPE html><html><head>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <style>html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}
 .wrap{position:absolute;top:0;left:0;right:0;bottom:0}
 iframe{width:100%;height:100%;border:0}</style></head>
 <body><div class="wrap">
-<iframe src="https://www.youtube.com/embed/${videoId}?playsinline=1&rel=0&modestbranding=1&autoplay=1&fs=1"
+<iframe id="film" src="https://www.youtube.com/embed/${videoId}?enablejsapi=1&playsinline=1&rel=0&modestbranding=1&autoplay=1&fs=1"
   allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
-</div></body></html>`;
+</div><script>
+function onYouTubeIframeAPIReady(){new YT.Player('film',{events:{onStateChange:function(e){
+ if(e.data===1||e.data===0)window.ReactNativeWebView.postMessage(e.data===1?'played':'finished');
+}}})}
+</script><script src="https://www.youtube.com/iframe_api"></script></body></html>`;
 
   return (
     <WebView
       source={{ html, baseUrl: 'https://www.youtube.com' }}
+      onMessage={({ nativeEvent: { data } }) => {
+        if (data === 'played' || data === 'finished') onSignal(data);
+      }}
       style={styles.videoPlayer}
       allowsFullscreenVideo
       allowsInlineMediaPlayback
@@ -141,6 +157,36 @@ export default function VideoDetailScreen() {
   const [streamData, setStreamData] = useState<StreamUrlResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [isPlaying, setIsPlaying] = useState(false);
+  const account = useAuthStore((s) => s.user?.id || s.user?._id);
+  const [seen, setSeen] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
+  useEffect(() => {
+    if (!account || !video || video._id !== videoId) return;
+    let active = true;
+    logFilm(account, video, 'opened')
+      .then(() => historyFor(account))
+      .then((h) => {
+        if (active) setSeen(['finished', 'seen'].includes(h[videoId]?.signal));
+      })
+      .catch(() => {
+        if (active) setHistoryError(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [account, video, videoId]);
+  const signal = useCallback(
+    (action: 'played' | 'finished' | 'seen' | 'undo') => {
+      if (!account || !video || video._id !== videoId) return;
+      logFilm(account, video, action)
+        .then((h) => {
+          setHistoryError(false);
+          setSeen(['finished', 'seen'].includes(h[videoId]?.signal));
+        })
+        .catch(() => setHistoryError(true));
+    },
+    [account, video, videoId],
+  );
 
   const fetchData = useCallback(async () => {
     if (!videoId) return;
@@ -231,9 +277,9 @@ export default function VideoDetailScreen() {
         {/* Video Player / Thumbnail */}
         <View style={styles.videoContainer}>
           {isPlaying && hasHLS ? (
-            <HLSVideoPlayer url={streamData.hlsUrl!} />
+            <HLSVideoPlayer url={streamData.hlsUrl!} onSignal={signal} />
           ) : isPlaying && hasYouTube ? (
-            <YouTubeVideoPlayer videoId={youTubeId!} />
+            <YouTubeVideoPlayer videoId={youTubeId!} onSignal={signal} />
           ) : isPlaying && hasDriveEmbed ? (
             <DriveVideoPlayer embedUrl={streamData.embedUrl!} />
           ) : (
@@ -297,6 +343,22 @@ export default function VideoDetailScreen() {
             )}
           </View>
 
+          {account && (
+            <Pressable
+              accessibilityRole="button"
+              style={{ minHeight: 44, justifyContent: 'center' }}
+              onPress={() => signal(seen ? 'undo' : 'seen')}
+            >
+              <Text style={{ color: theme.text, fontWeight: '600' }}>
+                {seen ? 'Watched · Undo' : 'Mark as watched'}
+              </Text>
+              {historyError && (
+                <Text accessibilityRole="alert" style={{ color: theme.textSecondary }}>
+                  Couldn’t update viewing history on this device.
+                </Text>
+              )}
+            </Pressable>
+          )}
           {/* Description */}
           {video.description && (
             <Text style={[styles.description, { color: theme.textSecondary }]}>

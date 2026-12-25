@@ -8,6 +8,8 @@ import { apiClient } from './client';
 
 // Types matching backend schema
 export interface CouchVideo {
+  type?: string;
+  availabilityStatus?: string;
   _id: string;
   title: string;
   description?: string;
@@ -27,6 +29,7 @@ export interface CouchVideo {
 
   // Thumbnails
   thumbnails?: {
+    default?: string;
     small?: string;
     medium?: string;
     large?: string;
@@ -81,6 +84,7 @@ export interface StreamUrlResponse {
  */
 export async function getVideos(
   params: {
+    type?: 'film';
     sport?: string;
     collection?: string;
     sort?: 'createdAt' | 'title' | 'releaseYear' | 'popular';
@@ -91,6 +95,7 @@ export async function getVideos(
 ): Promise<CouchVideo[]> {
   try {
     const queryParams = new URLSearchParams();
+    if (params.type) queryParams.append('type', params.type);
     if (params.sport && params.sport !== 'all') queryParams.append('sport', params.sport);
     if (params.collection) queryParams.append('collection', params.collection);
     if (params.sort) queryParams.append('sort', params.sort);
@@ -317,6 +322,7 @@ export function getThumbnailUrl(video: CouchVideo): string | undefined {
   if (video.thumbnails?.large) return video.thumbnails.large;
   if (video.thumbnails?.medium) return video.thumbnails.medium;
   if (video.thumbnails?.small) return video.thumbnails.small;
+  if (video.thumbnails?.default) return video.thumbnails.default;
   if (video.driveThumbnail) return video.driveThumbnail;
   return undefined;
 }
