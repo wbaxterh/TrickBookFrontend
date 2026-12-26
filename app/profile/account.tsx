@@ -9,27 +9,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PlusBilling } from '@/components/PlusBilling';
 import { Avatar, Button, SettingsDivider, SettingsGroup, SettingsItem } from '@/components/ui';
 import { useThemeContext } from '@/lib/providers/ThemeProvider';
 import { useAuthStore } from '@/lib/stores/authStore';
 
 export default function AccountScreen() {
-  const { theme, colors } = useThemeContext();
+  const { theme } = useThemeContext();
   const { user } = useAuthStore();
 
   const isPremium = user?.subscription?.plan === 'premium';
-
-  const handleUpgrade = () => {
-    // TODO: Navigate to Stripe checkout
-    Alert.alert(
-      'Upgrade to TrickBook Plus',
-      'Unlimited spots, lists, and a verified badge for $10/month',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Upgrade', onPress: () => {} },
-      ],
-    );
-  };
 
   const handleDeleteAccount = () => {
     Alert.alert(
@@ -89,60 +78,11 @@ export default function AccountScreen() {
 
         {/* Subscription Section */}
         <SettingsGroup title="Subscription">
-          <View style={styles.subscriptionCard}>
-            <View style={styles.subscriptionHeader}>
-              <View style={styles.subscriptionInfo}>
-                <Ionicons
-                  name={isPremium ? 'checkmark-circle' : 'diamond-outline'}
-                  size={24}
-                  color={isPremium ? colors.premium : colors.primary}
-                />
-                <View style={styles.subscriptionText}>
-                  <Text style={[styles.planName, { color: theme.text }]}>
-                    {isPremium ? 'TrickBook Plus' : 'Free Plan'}
-                  </Text>
-                  <Text style={[styles.planStatus, { color: theme.textSecondary }]}>
-                    {isPremium ? 'Active subscription' : 'Limited features'}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            {!isPremium && (
-              <>
-                <View style={[styles.divider, { backgroundColor: theme.border }]} />
-                <View style={styles.upgradeSection}>
-                  <Text style={[styles.upgradeTitle, { color: theme.text }]}>Upgrade to Plus</Text>
-                  <View style={styles.featureList}>
-                    <FeatureItem text="Unlimited spot lists" theme={theme} colors={colors} />
-                    <FeatureItem text="Unlimited spots per list" theme={theme} colors={colors} />
-                    <FeatureItem text="Verified badge" theme={theme} colors={colors} />
-                    <FeatureItem text="Priority support" theme={theme} colors={colors} />
-                  </View>
-                  <Button variant="primary" fullWidth onPress={handleUpgrade}>
-                    Upgrade - $10/month
-                  </Button>
-                </View>
-              </>
-            )}
-
-            {isPremium && (
-              <>
-                <View style={[styles.divider, { backgroundColor: theme.border }]} />
-                <Pressable
-                  style={styles.manageButton}
-                  onPress={() => {
-                    // TODO: Open Stripe portal
-                  }}
-                >
-                  <Text style={[styles.manageText, { color: colors.primary }]}>
-                    Manage Subscription
-                  </Text>
-                  <Ionicons name="chevron-forward" size={20} color={colors.primary} />
-                </Pressable>
-              </>
-            )}
-          </View>
+          <PlusBilling
+            key={user?.id || user?._id}
+            account={user?.id || user?._id || ''}
+            premium={isPremium}
+          />
         </SettingsGroup>
 
         {/* Account Actions */}
@@ -175,21 +115,6 @@ export default function AccountScreen() {
         </SettingsGroup>
       </ScrollView>
     </SafeAreaView>
-  );
-}
-
-interface FeatureItemProps {
-  text: string;
-  theme: any;
-  colors: any;
-}
-
-function FeatureItem({ text, theme, colors }: FeatureItemProps) {
-  return (
-    <View style={styles.featureItem}>
-      <Ionicons name="checkmark" size={16} color={colors.success} />
-      <Text style={[styles.featureText, { color: theme.text }]}>{text}</Text>
-    </View>
   );
 }
 
@@ -234,61 +159,5 @@ const styles = StyleSheet.create({
     fontSize: 15,
     marginTop: 4,
     marginBottom: 16,
-  },
-  subscriptionCard: {
-    padding: 16,
-  },
-  subscriptionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  subscriptionInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  subscriptionText: {
-    marginLeft: 12,
-  },
-  planName: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  planStatus: {
-    fontSize: 13,
-    marginTop: 2,
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginVertical: 16,
-  },
-  upgradeSection: {
-    gap: 12,
-  },
-  upgradeTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  featureList: {
-    gap: 8,
-    marginBottom: 4,
-  },
-  featureItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  featureText: {
-    fontSize: 14,
-  },
-  manageButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  manageText: {
-    fontSize: 15,
-    fontWeight: '600',
   },
 });
