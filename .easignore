@@ -4,6 +4,17 @@
 
 # Dependencies
 /node_modules
+/.expo
+/.git
+.env*
+*.p8
+*.jks
+*.keystore
+credentials.json
+*.mobileprovision
+*service-account*.json
+*firebase-adminsdk*.json
+/.playwright-mcp
 
 # Keep patches
 !patches/
