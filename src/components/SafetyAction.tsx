@@ -33,7 +33,7 @@ export function SafetyAction({ kind, reference, excerpt, rider }: Props) {
       if (result?.received !== true) throw new Error();
       Alert.alert('Report received', 'Thanks for helping keep TrickBook safe.');
     } catch {
-      Alert.alert('Report not confirmed', 'Try again or email support@thetrickbook.com.');
+      Alert.alert('Report not confirmed', `Try again or email ${SUPPORT_EMAIL}.`);
     } finally {
       busy.current = false;
     }
@@ -100,3 +100,5 @@ export function SafetyAction({ kind, reference, excerpt, rider }: Props) {
     </Pressable>
   );
 }
+
+import { SUPPORT_EMAIL } from '@/constants/support';

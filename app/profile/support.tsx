@@ -9,9 +9,9 @@ import { router } from 'expo-router';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SettingsDivider, SettingsGroup, SettingsItem } from '@/components/ui';
+import { SUPPORT_EMAIL } from '@/constants/support';
 import { useThemeContext } from '@/lib/providers/ThemeProvider';
 
-const SUPPORT_EMAIL = 'support@thetrickbook.com';
 const WEBSITE_URL = 'https://thetrickbook.com';
 const TERMS_URL = 'https://thetrickbook.com/terms-conditions';
 const PRIVACY_URL = 'https://thetrickbook.com/privacy-policy';

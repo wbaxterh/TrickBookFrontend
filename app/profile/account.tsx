@@ -31,10 +31,10 @@ export default function AccountScreen() {
       if (result?.received !== true) throw new Error();
       Alert.alert(
         'Request received',
-        `Your ${kind} request is pending review. For help, contact support@thetrickbook.com. Your account is still active.`,
+        `Your ${kind} request is pending review. For help, contact ${SUPPORT_EMAIL}. Your account is still active.`,
       );
     } catch {
-      Alert.alert('Request not confirmed', 'Please try again or contact support@thetrickbook.com.');
+      Alert.alert('Request not confirmed', `Please try again or contact ${SUPPORT_EMAIL}.`);
     } finally {
       sending.current = false;
     }
@@ -182,3 +182,5 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
 });
+
+import { SUPPORT_EMAIL } from '@/constants/support';
