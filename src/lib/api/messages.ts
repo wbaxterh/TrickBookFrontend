@@ -105,7 +105,7 @@ export async function getConversations(
         : ENDPOINTS.messages.conversations;
     return await apiClient.get<Conversation[]>(url);
   } catch (_error) {
-    return [];
+    throw _error;
   }
 }
 

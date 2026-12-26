@@ -28,7 +28,7 @@ export interface HomieRequest {
 
 export interface PendingRequests {
   received: HomieRequest[];
-  sent: string[];
+  sent: Array<Pick<Homie, '_id'> | string>;
 }
 
 export interface NetworkStatus {
@@ -124,11 +124,12 @@ export async function searchDiscoverableUsers(
 /**
  * Get user's homies list
  */
-export async function getMyHomies(): Promise<Homie[]> {
+export async function getMyHomies(strict = false): Promise<Homie[]> {
   try {
     const response = await apiClient.get<Homie[]>(ENDPOINTS.homies.list);
     return response;
   } catch (_error) {
+    if (strict) throw _error;
     return [];
   }
 }
@@ -137,12 +138,7 @@ export async function getMyHomies(): Promise<Homie[]> {
  * Get pending homie requests (received and sent)
  */
 export async function getPendingRequests(): Promise<PendingRequests> {
-  try {
-    const response = await apiClient.get<PendingRequests>(ENDPOINTS.homies.requests);
-    return response;
-  } catch (_error) {
-    return { received: [], sent: [] };
-  }
+  return apiClient.get<PendingRequests>(ENDPOINTS.homies.requests);
 }
 
 /**
@@ -197,12 +193,6 @@ export async function removeHomie(homieId: string): Promise<boolean> {
  * Check homie status with a specific user
  */
 export async function getHomieStatus(targetId: string): Promise<HomieStatus> {
-  try {
-    const response = await apiClient.get<{ status: HomieStatus }>(
-      ENDPOINTS.homies.status(targetId),
-    );
-    return response.status;
-  } catch (_error) {
-    return 'none';
-  }
+  const response = await apiClient.get<{ status: HomieStatus }>(ENDPOINTS.homies.status(targetId));
+  return response.status;
 }

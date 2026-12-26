@@ -101,6 +101,7 @@ function CouchView({ theme, colors, onSwitchTab }: CouchViewProps) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  const [filmError, setFilmError] = useState(false);
   const fetchData = useCallback(async () => {
     try {
       const [featuredData, collectionsData, videosData] = await Promise.all([
@@ -108,12 +109,14 @@ function CouchView({ theme, colors, onSwitchTab }: CouchViewProps) {
         getCollections(),
         // Pull a large batch so the whole catalog can be browsed. Collections
         // are largely empty, so we group these by sport into rows below.
-        getVideos({ limit: 100, sort: 'releaseYear' }),
+        getVideos({ limit: 100, sort: 'releaseYear' }, true),
       ]);
       setFeatured(featuredData);
       setCollections(collectionsData);
       setRecentVideos(videosData || []);
+      setFilmError(false);
     } catch (_error) {
+      setFilmError(true);
     } finally {
       setLoading(false);
     }
@@ -257,8 +260,12 @@ function CouchView({ theme, colors, onSwitchTab }: CouchViewProps) {
       ) : (
         <View style={styles.emptyContainer}>
           <Ionicons name="tv-outline" size={64} color="rgba(255,255,255,0.5)" />
-          <Text style={styles.emptyTitle}>No content yet</Text>
-          <Text style={styles.emptySubtitle}>Check back later for curated action sports films</Text>
+          <Text style={styles.emptyTitle}>
+            {filmError ? 'Couldn’t load films' : 'No content yet'}
+          </Text>
+          <Text style={styles.emptySubtitle} onPress={filmError ? fetchData : undefined}>
+            {filmError ? 'Tap to try again' : 'Check back later for curated action sports films'}
+          </Text>
         </View>
       )}
     </ScrollView>

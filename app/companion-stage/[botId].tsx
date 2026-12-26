@@ -284,6 +284,7 @@ export default function CompanionStageScreen() {
     async (raw: string) => {
       const text = raw.trim();
       if (!text || !botId || sendLock.current) return;
+      if (!(await confirmUse('ai')) || sendLock.current) return;
       sendLock.current = true;
       setSending(true);
       setInput('');
@@ -494,6 +495,9 @@ export default function CompanionStageScreen() {
                 >
                   {message.text}
                 </Text>
+                {message.role === 'kaori' && !message.id.startsWith('e-') && (
+                  <SafetyAction kind="ai" reference={message.id} excerpt={message.text} />
+                )}
               </View>
             ))}
           </View>
@@ -660,3 +664,6 @@ const styles = StyleSheet.create({
     backgroundColor: brandColors.primary,
   },
 });
+
+import { SafetyAction } from '@/components/SafetyAction';
+import { confirmUse } from '@/lib/riderConsent';

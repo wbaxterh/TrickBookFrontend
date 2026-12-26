@@ -156,6 +156,7 @@ export default function BotChatScreen() {
   // Send message
   const handleSend = async () => {
     if (!inputText.trim() || !botId || sending) return;
+    if (!(await confirmUse('ai'))) return;
 
     const messageContent = inputText.trim();
     setInputText('');
@@ -324,6 +325,7 @@ export default function BotChatScreen() {
                   </View>
                 )}
                 {/* Rich content card from bot messages */}
+                {!isMe && <SafetyAction kind="ai" reference={item._id} excerpt={displayText} />}
                 {item.richContent && (
                   <View style={[styles.messageRow, { marginTop: -4 }]}>
                     <RichContentCard richContent={item.richContent as any} />
@@ -576,3 +578,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 });
+
+import { SafetyAction } from '@/components/SafetyAction';
+import { confirmUse } from '@/lib/riderConsent';

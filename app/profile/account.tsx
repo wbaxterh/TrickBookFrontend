@@ -7,10 +7,12 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
+import { useRef } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PlusBilling } from '@/components/PlusBilling';
 import { Avatar, Button, SettingsDivider, SettingsGroup, SettingsItem } from '@/components/ui';
+import { apiClient } from '@/lib/api/client';
 import { useThemeContext } from '@/lib/providers/ThemeProvider';
 import { useAuthStore } from '@/lib/stores/authStore';
 
@@ -20,18 +22,33 @@ export default function AccountScreen() {
 
   const isPremium = user?.subscription?.plan === 'premium';
 
+  const sending = useRef(false);
+  async function request(kind: 'deletion' | 'export') {
+    if (sending.current) return;
+    sending.current = true;
+    try {
+      const result = await apiClient.post<{ received: boolean }>('/safety/requests', { kind });
+      if (result?.received !== true) throw new Error();
+      Alert.alert(
+        'Request received',
+        `Your ${kind} request is pending review. For help, contact support@thetrickbook.com. Your account is still active.`,
+      );
+    } catch {
+      Alert.alert('Request not confirmed', 'Please try again or contact support@thetrickbook.com.');
+    } finally {
+      sending.current = false;
+    }
+  }
   const handleDeleteAccount = () => {
     Alert.alert(
-      'Delete Account',
-      'This action cannot be undone. All your data will be permanently deleted.',
+      'Request account deletion?',
+      'After verification, your account and associated data will be permanently deleted, except records required by law. Cancel any subscription separately with your billing provider to avoid renewal.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Delete Account',
+          text: 'Request deletion',
           style: 'destructive',
-          onPress: () => {
-            // TODO: Implement account deletion
-          },
+          onPress: () => request('deletion'),
         },
       ],
     );
@@ -97,10 +114,8 @@ export default function AccountScreen() {
           <SettingsItem
             variant="navigation"
             icon="download-outline"
-            label="Download My Data"
-            onPress={() => {
-              Alert.alert('Coming Soon', 'Data export will be available soon.');
-            }}
+            label="Request My Data"
+            onPress={() => request('export')}
           />
         </SettingsGroup>
 

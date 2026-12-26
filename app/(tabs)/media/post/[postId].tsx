@@ -242,9 +242,7 @@ export default function PostDetailScreen() {
               <Ionicons name="arrow-back" size={24} color={theme.text} />
             </Pressable>
             <Text style={[styles.headerTitle, { color: theme.text }]}>Post</Text>
-            <Pressable style={[styles.backButton, { backgroundColor: theme.surface }]}>
-              <Ionicons name="ellipsis-horizontal" size={22} color={theme.text} />
-            </Pressable>
+            <SafetyAction kind="post" reference={post._id} />
           </View>
 
           {/* User info */}
@@ -454,6 +452,7 @@ function CommentItem({ comment, theme }: CommentItemProps) {
           </Text>
         </View>
         <Text style={[styles.commentText, { color: theme.text }]}>{comment.content}</Text>
+        <SafetyAction kind="comment" reference={comment._id} excerpt={comment.content} />
         {comment.loveCount > 0 && (
           <View style={styles.commentLikes}>
             <Ionicons name="heart" size={12} color="#ef4444" />
@@ -717,3 +716,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 });
+
+import { SafetyAction } from '@/components/SafetyAction';

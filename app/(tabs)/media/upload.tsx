@@ -205,6 +205,7 @@ export default function UploadScreen() {
       return;
     }
 
+    if (!(await confirmUse('post'))) return;
     setError(null);
     setUploadStep('uploading');
 
@@ -958,3 +959,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 40,
   },
 });
+
+import { confirmUse } from '@/lib/riderConsent';

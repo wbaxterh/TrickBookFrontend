@@ -52,6 +52,14 @@ test('full free library offers previous chats without generating a reply', async
   expect(apiClient.post).not.toHaveBeenCalled();
   expect(JSON.stringify(screen.toJSON())).toContain('Session 4');
 });
+test('declining AI sharing preserves the draft and makes no submission', async () => {
+  confirmUse.mockResolvedValueOnce(false);
+  await launch(2, 19);
+  expect(apiClient.post).not.toHaveBeenCalled();
+  expect(screen.root.findByProps({ accessibilityLabel: 'Message Kaori' }).props.value).toBe(
+    'Try a boardslide',
+  );
+});
 test('empty daily balance preserves the incoming draft without sending', async () => {
   await launch(0, 0);
   expect(apiClient.post).not.toHaveBeenCalled();
@@ -59,3 +67,7 @@ test('empty daily balance preserves the incoming draft without sending', async (
     'Try a boardslide',
   );
 });
+
+import { confirmUse } from '@/lib/riderConsent';
+
+jest.mock('@/lib/riderConsent', () => ({ confirmUse: jest.fn(async () => true) }));

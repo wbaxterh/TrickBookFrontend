@@ -76,7 +76,7 @@ function Chat({
   const drafts = useRef(new Map<string, string>());
   const [id, setId] = useState<string>();
   const [error, setError] = useState('');
-  const [expired,setExpired]=useState(false);
+  const [expired, setExpired] = useState(false);
   const [pending, setPending] = useState('');
   const locked = useRef(false);
   const retry = useRef<Turn | undefined>(undefined);
@@ -101,6 +101,11 @@ function Chat({
       setDraft(request.message);
       return;
     }
+    if (!(await confirmUse('ai'))) {
+      if (current()) setDraft(request.message);
+      return;
+    }
+    if (locked.current || !current()) return;
     locked.current = true;
     setPending(request.message);
     setDraft('');
@@ -163,11 +168,16 @@ function Chat({
           void submit(first, data);
         }
       } catch (e) {
-        if(!live)return;
-        const failure=e as {status?:number;message?:string};
-        if(failure.status===401 || (failure.status===400 && failure.message==='Invalid token.')){
-          setExpired(true);setLibrary(undefined);setError('Sign in again to open your private chats.');
-        }else setError('Couldn’t load your chats. Try again.');
+        if (!live) return;
+        const failure = e as { status?: number; message?: string };
+        if (
+          failure.status === 401 ||
+          (failure.status === 400 && failure.message === 'Invalid token.')
+        ) {
+          setExpired(true);
+          setLibrary(undefined);
+          setError('Sign in again to open your private chats.');
+        } else setError('Couldn’t load your chats. Try again.');
       } finally {
         if (live) setLoading(false);
       }
@@ -292,7 +302,15 @@ function Chat({
       {loading ? (
         <ActivityIndicator style={{ flex: 1 }} />
       ) : expired ? (
-        <View style={s.pad}><Pressable accessibilityRole="button" style={s.action} onPress={()=>useAuthStore.getState().logout()}><Text style={s.bold}>Return to sign in</Text></Pressable></View>
+        <View style={s.pad}>
+          <Pressable
+            accessibilityRole="button"
+            style={s.action}
+            onPress={() => useAuthStore.getState().logout()}
+          >
+            <Text style={s.bold}>Return to sign in</Text>
+          </Pressable>
+        </View>
       ) : !library ? (
         <Pressable style={s.action} onPress={() => reload((n) => n + 1)}>
           <Text>Retry</Text>
@@ -387,6 +405,9 @@ function Chat({
                 >
                   {item.message}
                 </Text>
+                {item.type !== 'user' && (
+                  <SafetyAction kind="ai" reference={item._id} excerpt={item.message} />
+                )}
                 {item.richContent &&
                   [item.richContent]
                     .flat()
@@ -471,3 +492,6 @@ const s = StyleSheet.create({
   },
   option: { borderWidth: 1, padding: 14, borderRadius: 14 },
 });
+
+import { SafetyAction } from '@/components/SafetyAction';
+import { confirmUse } from '@/lib/riderConsent';

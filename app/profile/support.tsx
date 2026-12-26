@@ -4,29 +4,30 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { SettingsDivider, SettingsGroup, SettingsItem } from '@/components/ui';
 import { useThemeContext } from '@/lib/providers/ThemeProvider';
 
 const SUPPORT_EMAIL = 'support@thetrickbook.com';
 const WEBSITE_URL = 'https://thetrickbook.com';
-const TERMS_URL = 'https://thetrickbook.com/terms';
-const PRIVACY_URL = 'https://thetrickbook.com/privacy';
+const TERMS_URL = 'https://thetrickbook.com/terms-conditions';
+const PRIVACY_URL = 'https://thetrickbook.com/privacy-policy';
 
 export default function SupportScreen() {
   const { theme } = useThemeContext();
 
   const handleOpenLink = (url: string) => {
     Linking.openURL(url).catch(() => {
-      // Handle error silently
+      Alert.alert('Couldn’t open link', url);
     });
   };
 
   const handleContactUs = () => {
     Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => {
-      // Handle error silently
+      Alert.alert('Email support', SUPPORT_EMAIL);
     });
   };
 
@@ -103,7 +104,7 @@ export default function SupportScreen() {
             variant="value"
             icon="information-circle-outline"
             label="App Version"
-            value="2.0.0"
+            value={Constants.expoConfig?.version ?? '—'}
           />
         </SettingsGroup>
       </ScrollView>

@@ -86,6 +86,9 @@ export default function HomiesScreen() {
   const [homies, setHomies] = useState<Homie[]>([]);
   const [discoverableUsers, setDiscoverableUsers] = useState<Homie[]>([]);
   const [receivedRequests, setReceivedRequests] = useState<HomieRequest[]>([]);
+  const [requestsError, setRequestsError] = useState(false);
+  const [homiesError, setHomiesError] = useState(false);
+  const [acting, setActing] = useState(false);
   const [sentRequests, setSentRequests] = useState<string[]>([]);
 
   // Find tab pagination state
@@ -120,7 +123,7 @@ export default function HomiesScreen() {
     try {
       if (activeTab === 'homies') {
         const [data, bots] = await Promise.all([
-          getMyHomies(),
+          getMyHomies(true),
           apiClient
             .get<
               Array<{
@@ -133,6 +136,7 @@ export default function HomiesScreen() {
             >('/bot-chat/bots')
             .catch(() => []),
         ]);
+        setHomiesError(false);
         setHomies(data);
         setCompanions(Array.isArray(bots) ? bots : []);
       } else if (activeTab === 'find') {
@@ -140,10 +144,15 @@ export default function HomiesScreen() {
         return; // loading state handled by fetchDiscoverable
       } else if (activeTab === 'requests') {
         const data = await getPendingRequests();
+        setRequestsError(false);
         setReceivedRequests(data.received || []);
-        setSentRequests(data.sent || []);
+        setSentRequests(
+          (data.sent || []).map((user) => (typeof user === 'string' ? user : user._id)),
+        );
       }
     } catch (_error) {
+      if (activeTab === 'requests') setRequestsError(true);
+      if (activeTab === 'homies') setHomiesError(true);
     } finally {
       setLoading(false);
     }
@@ -207,7 +216,10 @@ export default function HomiesScreen() {
 
   // Handle accept request
   const handleAccept = async (request: HomieRequest) => {
+    if (acting) return;
+    setActing(true);
     const success = await acceptHomieRequest(request.from);
+    setActing(false);
     if (success) {
       track('homie_connected', { homie_id: request.from }).catch(() => {});
       setReceivedRequests((prev) => prev.filter((r) => r.from !== request.from));
@@ -221,7 +233,10 @@ export default function HomiesScreen() {
 
   // Handle reject request
   const handleReject = async (request: HomieRequest) => {
+    if (acting) return;
+    setActing(true);
     const success = await rejectHomieRequest(request.from);
+    setActing(false);
     if (success) {
       setReceivedRequests((prev) => prev.filter((r) => r.from !== request.from));
     } else {
@@ -431,7 +446,12 @@ export default function HomiesScreen() {
             companions.length === 0 ? (
               <View style={styles.emptyContainer}>
                 <Ionicons name="people-outline" size={48} color={theme.textSecondary} />
-                <Text style={[styles.emptyTitle, { color: theme.text }]}>No homies yet</Text>
+                <Text
+                  style={[styles.emptyTitle, { color: theme.text }]}
+                  onPress={homiesError ? fetchData : undefined}
+                >
+                  {homiesError ? 'Couldn’t load homies. Tap to retry.' : 'No homies yet'}
+                </Text>
                 <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
                   Find riders to add as homies
                 </Text>
@@ -489,6 +509,18 @@ export default function HomiesScreen() {
             />
           )}
         />
+      ) : requestsError ? (
+        <View style={styles.emptyContainer}>
+          <Text style={[styles.emptyTitle, { color: theme.text }]}>Could not load requests</Text>
+          <Pressable
+            accessibilityRole="button"
+            style={[styles.acceptButton, { backgroundColor: YELLOW }]}
+            onPress={onRefresh}
+            disabled={refreshing}
+          >
+            <Text style={styles.acceptButtonText}>Try again</Text>
+          </Pressable>
+        </View>
       ) : (
         <FlatList
           data={receivedRequests}
@@ -510,6 +542,7 @@ export default function HomiesScreen() {
           }
           renderItem={({ item }) => (
             <RequestCard
+              disabled={acting}
               request={item}
               theme={theme}
               onAccept={() => handleAccept(item)}
@@ -646,13 +679,14 @@ function DiscoverCard({ user, theme, isPending, onPress, onSendRequest }: Discov
 
 // Request Card Component
 interface RequestCardProps {
+  disabled: boolean;
   request: HomieRequest;
   theme: any;
   onAccept: () => void;
   onReject: () => void;
 }
 
-function RequestCard({ request, theme, onAccept, onReject }: RequestCardProps) {
+function RequestCard({ request, theme, onAccept, onReject, disabled }: RequestCardProps) {
   const user = request.user;
   const sportEmoji = user?.sports?.[0] ? SPORT_EMOJIS[user.sports[0]] || '🏆' : '👤';
 
@@ -681,17 +715,25 @@ function RequestCard({ request, theme, onAccept, onReject }: RequestCardProps) {
             {user?.name || 'Unknown User'}
           </Text>
           <Text style={[styles.cardUsername, { color: theme.textSecondary }]} numberOfLines={1}>
-            {user?.email || request.from}
+            Wants to be your homie
           </Text>
         </View>
       </View>
 
       {/* Action Buttons */}
       <View style={styles.requestActions}>
-        <Pressable style={[styles.acceptButton, { backgroundColor: YELLOW }]} onPress={onAccept}>
+        <Pressable
+          disabled={disabled}
+          style={[styles.acceptButton, { backgroundColor: YELLOW }]}
+          onPress={onAccept}
+        >
           <Text style={styles.acceptButtonText}>Accept</Text>
         </Pressable>
-        <Pressable style={[styles.declineButton, { borderColor: theme.border }]} onPress={onReject}>
+        <Pressable
+          disabled={disabled}
+          style={[styles.declineButton, { borderColor: theme.border }]}
+          onPress={onReject}
+        >
           <Text style={[styles.declineButtonText, { color: theme.text }]}>Decline</Text>
         </Pressable>
       </View>

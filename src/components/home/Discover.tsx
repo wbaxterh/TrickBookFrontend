@@ -114,7 +114,7 @@ export function Discover({
         },
       ],
     );
-  const films = (
+  const films = (picks.length > 0 || problem) && (
     <View key="films" style={styles.block}>
       <View style={styles.row}>
         <Text style={[styles.heading, primary]}>From the Couch</Text>
@@ -162,7 +162,7 @@ export function Discover({
       )}
     </View>
   );
-  const calendar = (
+  const calendar = !!event && (
     <View key="events" style={styles.block}>
       <View style={styles.row}>
         <Text style={[styles.heading, primary]}>

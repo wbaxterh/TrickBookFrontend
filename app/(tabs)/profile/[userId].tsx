@@ -21,7 +21,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { type FeedPost, getUserPosts } from '@/lib/api/feed';
-import { getHomieStatus, type HomieStatus, removeHomie, sendHomieRequest } from '@/lib/api/homies';
+import {
+  acceptHomieRequest,
+  getHomieStatus,
+  type HomieStatus,
+  removeHomie,
+  sendHomieRequest,
+} from '@/lib/api/homies';
 import { getOrCreateConversation } from '@/lib/api/messages';
 import {
   type ActivityItem,
@@ -79,7 +85,7 @@ export default function ProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState<'about' | 'activity'>('about');
-  const [homieStatus, setHomieStatus] = useState<HomieStatus>('none');
+  const [homieStatus, setHomieStatus] = useState<HomieStatus | 'error'>('error');
   const [actionLoading, setActionLoading] = useState(false);
 
   const isOwnProfile = currentUser?.id === userId || currentUser?._id === userId;
@@ -101,15 +107,17 @@ export default function ProfileScreen() {
       setRecentPosts(postsData.posts);
 
       // Fetch homie status if viewing another user's profile
-      if (!isOwnProfile) {
-        const status = await getHomieStatus(userId);
+      if (!isOwnProfile && currentUser) {
+        const status = await getHomieStatus(userId).catch(() => 'error' as const);
         setHomieStatus(status);
+      } else {
+        setHomieStatus('none');
       }
     } catch (_error) {
     } finally {
       setLoading(false);
     }
-  }, [userId, isOwnProfile]);
+  }, [userId, isOwnProfile, currentUser]);
 
   useEffect(() => {
     fetchData();
@@ -139,11 +147,24 @@ export default function ProfileScreen() {
     }
   };
 
-  // Handle add homie
-  const handleAddHomie = async () => {
-    if (!userId) return;
+  const handleHomieAction = async () => {
+    if (!userId || actionLoading) return;
     setActionLoading(true);
     try {
+      if (homieStatus === 'error') {
+        setHomieStatus(await getHomieStatus(userId));
+        return;
+      }
+      if (homieStatus === 'received') {
+        if (!(await acceptHomieRequest(userId))) {
+          Alert.alert('Could not accept request', 'Please try again.');
+          return;
+        }
+        setHomieStatus('homies');
+        setStats((prev) => prev && { ...prev, homiesCount: (prev.homiesCount || 0) + 1 });
+        return;
+      }
+      if (homieStatus !== 'none') return;
       const success = await sendHomieRequest(userId);
       if (success) {
         setHomieStatus('pending');
@@ -152,7 +173,7 @@ export default function ProfileScreen() {
         Alert.alert('Error', 'Could not send homie request');
       }
     } catch (_error) {
-      Alert.alert('Error', 'Could not send homie request');
+      Alert.alert('Could not update homie status', 'Please try again.');
     } finally {
       setActionLoading(false);
     }
@@ -269,7 +290,7 @@ export default function ProfileScreen() {
             <Ionicons name="settings-outline" size={22} color={theme.text} />
           </Pressable>
         ) : (
-          <View style={styles.backButton} />
+          <SafetyAction kind="rider" reference={userId} rider={userId} />
         )}
       </View>
 
@@ -374,17 +395,11 @@ export default function ProfileScreen() {
                     Request Pending
                   </Text>
                 </View>
-              ) : homieStatus === 'received' ? (
-                <View style={[styles.pendingButton, { backgroundColor: theme.surface }]}>
-                  <Ionicons name="mail-outline" size={18} color={YELLOW} />
-                  <Text style={[styles.pendingButtonText, { color: YELLOW }]}>
-                    Wants to be your homie
-                  </Text>
-                </View>
               ) : (
                 <Pressable
+                  accessibilityRole="button"
                   style={[styles.actionButton, { backgroundColor: YELLOW }]}
-                  onPress={handleAddHomie}
+                  onPress={handleHomieAction}
                   disabled={actionLoading}
                 >
                   {actionLoading ? (
@@ -392,7 +407,13 @@ export default function ProfileScreen() {
                   ) : (
                     <>
                       <Ionicons name="person-add" size={18} color={DARK} />
-                      <Text style={styles.actionButtonText}>Add Homie</Text>
+                      <Text style={styles.actionButtonText}>
+                        {homieStatus === 'received'
+                          ? 'Accept Request'
+                          : homieStatus === 'error'
+                            ? 'Retry homie status'
+                            : 'Add Homie'}
+                      </Text>
                     </>
                   )}
                 </Pressable>
@@ -951,3 +972,5 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
 });
+
+import { SafetyAction } from '@/components/SafetyAction';

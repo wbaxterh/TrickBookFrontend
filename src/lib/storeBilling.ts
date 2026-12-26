@@ -30,20 +30,19 @@ export async function sync(id: string) {
   const data = await apiClient.post<Billing>('/mobile-billing/sync', {});
   if (!current(id) || data.account !== id || typeof data.premium !== 'boolean')
     throw Error('Account changed');
-  useAuthStore
-    .getState()
-    .updateUser({
-      subscription: {
-        plan: data.premium ? 'premium' : 'free',
-        status: data.willRenew === false ? 'canceled' : 'active',
-      },
-    });
+  useAuthStore.getState().updateUser({
+    subscription: {
+      plan: data.premium ? 'premium' : 'free',
+      status: data.willRenew === false ? 'canceled' : 'active',
+    },
+  });
   return data;
 }
 async function store(b: Billing) {
   if (!configured || !key || !b.appUserID || !current(b.account)) throw Error('Store unavailable');
   // Load the native module only for builds configured for store billing.
-  const { default: sdk } = require('react-native-purchases') as typeof import('react-native-purchases');
+  const { default: sdk } =
+    require('react-native-purchases') as typeof import('react-native-purchases');
   if (!(await sdk.isConfigured())) sdk.configure({ apiKey: key, appUserID: b.appUserID });
   else if ((await sdk.getAppUserID()) !== b.appUserID) await sdk.logIn(b.appUserID);
   if ((await sdk.getAppUserID()) !== b.appUserID || !current(b.account))

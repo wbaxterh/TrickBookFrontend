@@ -49,6 +49,8 @@ export function ShopsDirectory({ embedded = false }: { embedded?: boolean }) {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
   const reqId = useRef(0);
 
   // Reset + fetch first page when the query or sport changes (debounced).
@@ -56,15 +58,23 @@ export function ShopsDirectory({ embedded = false }: { embedded?: boolean }) {
     const id = ++reqId.current;
     setLoading(true);
     const timer = setTimeout(async () => {
-      const data = await getShops({ q: query, sport, limit: PAGE_SIZE });
+      const data = await getShops({ q: query, sport, limit: PAGE_SIZE }, true).catch(() => null);
       if (id !== reqId.current) return;
+      setFailed(!data);
+      if (!data) {
+        setShops([]);
+        setTotal(null);
+        setNextCursor(null);
+        setLoading(false);
+        return;
+      }
       setShops(data.shops);
       setTotal(data.totalCount);
       setNextCursor(data.nextCursor);
       setLoading(false);
     }, 250);
     return () => clearTimeout(timer);
-  }, [query, sport]);
+  }, [query, sport, attempt]);
 
   const loadMore = useCallback(async () => {
     if (loadingMore || loading || !nextCursor) return;
@@ -160,7 +170,15 @@ export function ShopsDirectory({ embedded = false }: { embedded?: boolean }) {
             <View style={styles.centered}>
               <Ionicons name="storefront-outline" size={44} color={theme.textSecondary} />
               <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-                {query ? `No shops match "${query}".` : 'No shops found.'}
+                {failed ? (
+                  <Text onPress={() => retry((n) => n + 1)}>
+                    Couldn’t load shops. Tap to retry.
+                  </Text>
+                ) : query ? (
+                  `No shops match "${query}".`
+                ) : (
+                  'No shops found.'
+                )}
               </Text>
             </View>
           }

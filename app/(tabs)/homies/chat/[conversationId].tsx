@@ -682,6 +682,14 @@ export default function ChatScreen() {
                   </View>
                 )}
                 {/* Rich content card from bot messages */}
+                {!isMe && (
+                  <SafetyAction
+                    kind="message"
+                    reference={item._id}
+                    excerpt={item.content}
+                    rider={item.senderId}
+                  />
+                )}
                 {item.richContent && (
                   <View style={[styles.messageRow, { marginTop: -4 }]}>
                     <RichContentCard richContent={item.richContent} />
@@ -1257,3 +1265,5 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
 });
+
+import { SafetyAction } from '@/components/SafetyAction';

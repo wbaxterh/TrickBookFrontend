@@ -53,9 +53,7 @@ export default function LoginScreen() {
     }
   };
 
-  const handleGoogleLogin = async () => {
-    Alert.alert('Coming Soon', 'Google Sign-In will be available soon!');
-  };
+  const showSignInOptions = () => router.replace('/(auth)/welcome');
 
   const handleForgotPassword = () => {
     if (!email.trim()) {
@@ -175,7 +173,12 @@ export default function LoginScreen() {
 
             {/* Forgot Password */}
             <Pressable style={styles.forgotPassword} onPress={handleForgotPassword}>
-              <Text style={[styles.forgotPasswordText, { color: colors.primary }]}>
+              <Text
+                style={[
+                  styles.forgotPasswordText,
+                  { color: theme.text, textDecorationLine: 'underline' },
+                ]}
+              >
                 Forgot password?
               </Text>
             </Pressable>
@@ -205,11 +208,10 @@ export default function LoginScreen() {
             variant="outline"
             size="lg"
             fullWidth
-            icon="logo-google"
-            onPress={handleGoogleLogin}
+            onPress={showSignInOptions}
             disabled={loading}
           >
-            Continue with Google
+            Other sign-in options
           </Button>
 
           {/* Sign Up Link */}
@@ -219,7 +221,14 @@ export default function LoginScreen() {
             </Text>
             <Link href="/(auth)/register" asChild>
               <Pressable>
-                <Text style={[styles.signUpLink, { color: colors.primary }]}>Sign up</Text>
+                <Text
+                  style={[
+                    styles.signUpLink,
+                    { color: theme.text, textDecorationLine: 'underline' },
+                  ]}
+                >
+                  Sign up
+                </Text>
               </Pressable>
             </Link>
           </View>

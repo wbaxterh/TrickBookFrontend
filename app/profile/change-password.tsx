@@ -5,10 +5,11 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui';
+import { apiClient } from '@/lib/api/client';
 import { useThemeContext } from '@/lib/providers/ThemeProvider';
 
 export default function ChangePasswordScreen() {
@@ -22,7 +23,9 @@ export default function ChangePasswordScreen() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
+  const saving = useRef(false);
   const handleChangePassword = async () => {
+    if (saving.current) return;
     if (!currentPassword || !newPassword || !confirmPassword) {
       Alert.alert('Error', 'Please fill in all fields');
       return;
@@ -38,14 +41,34 @@ export default function ChangePasswordScreen() {
       return;
     }
 
+    saving.current = true;
     setIsLoading(true);
-    // TODO: Implement password change API call
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      const result = await apiClient.post<{ changed: boolean }>('/safety/password', {
+        currentPassword,
+        newPassword,
+      });
+      if (result?.changed !== true) throw new Error();
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
       Alert.alert('Success', 'Password changed successfully', [
         { text: 'OK', onPress: () => router.back() },
       ]);
-    }, 1000);
+    } catch (error) {
+      const status = (error as { status?: number })?.status;
+      Alert.alert(
+        'Password change not confirmed',
+        status === 403
+          ? 'Check your current password or use Forgot password on the login screen.'
+          : status === 400
+            ? 'Choose a different password with at least 8 characters and no more than 72 bytes.'
+            : 'Check your connection and try again.',
+      );
+    } finally {
+      saving.current = false;
+      setIsLoading(false);
+    }
   };
 
   return (

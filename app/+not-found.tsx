@@ -1,37 +1,33 @@
-/**
- * Not Found Screen
- * Displayed when navigating to a route that doesn't exist
- */
-
-import { Link, Stack } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, Text } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemeContext } from '@/lib/providers/ThemeProvider';
 
-export default function NotFoundScreen() {
-  const { theme, colors } = useThemeContext();
-
+export default function NotFound() {
+  const { theme } = useThemeContext();
   return (
-    <>
-      <Stack.Screen options={{ title: 'Oops!' }} />
-      <View
-        className="flex-1 items-center justify-center p-6"
-        style={{ backgroundColor: theme.background }}
+    <SafeAreaView
+      style={{
+        flex: 1,
+        padding: 24,
+        justifyContent: 'center',
+        backgroundColor: theme.background,
+        gap: 16,
+      }}
+    >
+      <Text
+        accessibilityRole="header"
+        style={{ color: theme.text, fontWeight: '700', fontSize: 24 }}
       >
-        <Text className="text-6xl mb-4">🤔</Text>
-        <Text className="text-2xl font-bold mb-2" style={{ color: theme.text }}>
-          Page Not Found
-        </Text>
-        <Text className="text-base text-center mb-8" style={{ color: theme.textSecondary }}>
-          The page you're looking for doesn't exist.
-        </Text>
-        <Link href="/" asChild>
-          <Pressable className="px-6 py-3 rounded-xl" style={{ backgroundColor: colors.primary }}>
-            <Text className="text-base font-semibold" style={{ color: '#000' }}>
-              Go Home
-            </Text>
-          </Pressable>
-        </Link>
-      </View>
-    </>
+        This link is unavailable.
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.replace('/(tabs)')}
+        style={{ backgroundColor: '#FCF150', padding: 16, borderRadius: 12, alignItems: 'center' }}
+      >
+        <Text style={{ fontWeight: '700', color: '#161616' }}>Go home</Text>
+      </Pressable>
+    </SafeAreaView>
   );
 }

@@ -92,6 +92,7 @@ export async function getVideos(
     page?: number;
     q?: string;
   } = {},
+  strict = false,
 ): Promise<CouchVideo[]> {
   try {
     const queryParams = new URLSearchParams();
@@ -111,6 +112,7 @@ export async function getVideos(
     const response = await apiClient.get<CouchVideo[]>(endpoint, { skipAuth: true });
     return response;
   } catch (_error) {
+    if (strict) throw _error;
     return [];
   }
 }

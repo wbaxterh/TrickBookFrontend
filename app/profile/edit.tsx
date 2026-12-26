@@ -10,9 +10,10 @@
  */
 
 import { Ionicons } from '@expo/vector-icons';
+import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -27,6 +28,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar, Button } from '@/components/ui';
+import { uploadImageToS3 } from '@/lib/api/upload';
+import { getUserProfile, updateUserProfile } from '@/lib/api/user';
 import { useThemeContext } from '@/lib/providers/ThemeProvider';
 import { useAuthStore } from '@/lib/stores/authStore';
 
@@ -95,12 +98,15 @@ interface RiderProfile {
 
 export default function EditProfileScreen() {
   const { theme, colors } = useThemeContext();
-  const { user, updateUser } = useAuthStore();
+  const { user: account, updateUser } = useAuthStore();
+  const [user] = useState(account);
+  const busy = useRef(false);
 
   // Basic info
   const [name, setName] = useState(user?.name || '');
   const [selectedSports, setSelectedSports] = useState<string[]>(user?.sports || []);
   const [imageUri, setImageUri] = useState(user?.imageUri || '');
+  const [avatarChange, setAvatarChange] = useState<'upload' | 'icon' | null>(null);
 
   // Rider profile
   const [riderProfile, setRiderProfile] = useState<RiderProfile>({
@@ -119,8 +125,8 @@ export default function EditProfileScreen() {
     favoriteReading: user?.riderProfile?.favoriteReading || '',
     favoriteCourse: user?.riderProfile?.favoriteCourse || '',
     otherHobbies: user?.riderProfile?.otherHobbies || '',
-    avatarType: user?.riderProfile?.avatarType || 'icon',
-    avatarIcon: user?.riderProfile?.avatarIcon || DEFAULT_AVATARS[0],
+    avatarType: user?.imageUri ? 'upload' : 'icon',
+    avatarIcon: user?.imageUri ? null : user?.riderProfile?.avatarIcon || DEFAULT_AVATARS[0],
   });
 
   const [isLoading, setIsLoading] = useState(false);
@@ -137,6 +143,8 @@ export default function EditProfileScreen() {
   };
 
   const handleSelectIcon = (icon: (typeof DEFAULT_AVATARS)[0]) => {
+    if (busy.current) return;
+    setAvatarChange('icon');
     setRiderProfile((prev) => ({
       ...prev,
       avatarType: 'icon',
@@ -146,54 +154,96 @@ export default function EditProfileScreen() {
   };
 
   const handlePickImage = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      Alert.alert('Permission needed', 'Please allow access to your photos');
-      return;
-    }
+    if (busy.current) return;
+    busy.current = true;
+    setIsLoading(true);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
 
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
-    });
-
-    if (!result.canceled && result.assets[0]) {
-      setImageUri(result.assets[0].uri);
-      setRiderProfile((prev) => ({
-        ...prev,
-        avatarType: 'upload',
-        avatarIcon: null,
-      }));
+      if (!result.canceled && result.assets[0]) {
+        const asset = result.assets[0];
+        const photo = await manipulateAsync(
+          asset.uri,
+          asset.width > 768 ? [{ resize: { width: 768 } }] : [],
+          { format: SaveFormat.JPEG, compress: 0.85 },
+        );
+        setImageUri(photo.uri);
+        setAvatarChange('upload');
+        setRiderProfile((prev) => ({
+          ...prev,
+          avatarType: 'upload',
+          avatarIcon: null,
+        }));
+      }
+    } catch {
+      Alert.alert('Could not open photo', 'Try another photo or check photo permissions.');
+    } finally {
+      busy.current = false;
+      setIsLoading(false);
     }
   };
 
   const handleSave = async () => {
+    const id = user?.id || user?._id;
+    const sameAccount = () => {
+      const active = useAuthStore.getState().user;
+      return (active?.id || active?._id) === id;
+    };
+    if (busy.current || !id || !sameAccount()) return;
     if (!name.trim()) {
       Alert.alert('Error', 'Name is required');
       return;
     }
 
-    if (selectedSports.length === 0) {
-      Alert.alert('Error', 'Please select at least one sport');
-      return;
-    }
-
+    busy.current = true;
     setIsLoading(true);
     try {
-      // TODO: API call to update profile with image upload
-      updateUser({
-        name: name.trim(),
-        sports: selectedSports,
-        imageUri: imageUri,
-        riderProfile: riderProfile,
-      });
+      const changes: import('@/lib/api/user').ProfileUpdateData = {};
+      if (avatarChange) {
+        changes.imageUri =
+          avatarChange === 'icon'
+            ? ''
+            : (await uploadImageToS3(imageUri, 'avatar.jpg', 'image/jpeg')).fileUrl;
+        if (avatarChange === 'upload' && !changes.imageUri?.startsWith('https://'))
+          throw new Error('Photo upload failed. Please retry.');
+      }
+      if (!sameAccount()) return;
+      const current = await getUserProfile(id);
+      const profile = { ...current.riderProfile };
+      for (const [field, value] of Object.entries(riderProfile)) {
+        if (field === 'avatarType' || field === 'avatarIcon') continue;
+        if (value !== (user?.riderProfile?.[field as keyof RiderProfile] ?? ''))
+          Object.assign(profile, { [field]: value });
+      }
+      if (name.trim() !== user?.name) changes.name = name.trim();
+      if (JSON.stringify(selectedSports) !== JSON.stringify(user?.sports ?? []))
+        changes.sports = selectedSports;
+      if (avatarChange) {
+        profile.avatarType = avatarChange;
+        profile.avatarIcon = riderProfile.avatarIcon;
+      }
+      if (!sameAccount()) return;
+      const { updated } = await updateUserProfile(id, { ...changes, riderProfile: profile });
+      if (
+        !updated ||
+        (avatarChange && updated.imageUri !== changes.imageUri) ||
+        (avatarChange === 'icon' &&
+          updated.riderProfile?.avatarIcon?.id !== riderProfile.avatarIcon?.id)
+      )
+        throw new Error('Photo save was not confirmed. Please retry.');
+      if (!sameAccount()) return;
+      updateUser(updated);
 
       Alert.alert('Success', 'Profile updated!', [{ text: 'OK', onPress: () => router.back() }]);
-    } catch (error: any) {
-      Alert.alert('Error', error.message || 'Failed to update profile');
+    } catch {
+      Alert.alert('Could not save profile', 'Please try again.');
     } finally {
+      busy.current = false;
       setIsLoading(false);
     }
   };

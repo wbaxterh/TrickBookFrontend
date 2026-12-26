@@ -128,7 +128,7 @@ export default function SettingsScreen() {
         {/* Version */}
         <View style={styles.versionContainer}>
           <Text style={[styles.versionText, { color: theme.textTertiary }]}>
-            {t('settings.version', { version: '2.0.0' })}
+            {t('settings.version', { version: Constants.expoConfig?.version ?? '—' })}
           </Text>
         </View>
       </ScrollView>
@@ -169,3 +169,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
 });
+
+import Constants from 'expo-constants';

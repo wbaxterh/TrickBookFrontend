@@ -202,7 +202,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   return (
     <>
       {children}
-      {isAuthenticated && authToken && segments[0] !== '(auth)' && (
+      {isAuthenticated && authToken && routePath === '(tabs)' && (
         <RiderSetup key={authToken} notificationsReady={notificationsReady} />
       )}
       <VersionUpdateGate safeToPrompt={safeToPrompt} />

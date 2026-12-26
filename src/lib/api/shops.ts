@@ -82,7 +82,10 @@ export interface ShopListResponse {
 }
 
 /** List published shops with optional filters. Cursor-paginated. */
-export async function getShops(params: ShopListParams = {}): Promise<ShopListResponse> {
+export async function getShops(
+  params: ShopListParams = {},
+  strict = false,
+): Promise<ShopListResponse> {
   try {
     const qp = new URLSearchParams();
     if (params.q?.trim()) qp.append('q', params.q.trim());
@@ -102,6 +105,7 @@ export async function getShops(params: ShopListParams = {}): Promise<ShopListRes
       nextCursor: res.nextCursor ?? null,
     };
   } catch (_error) {
+    if (strict) throw _error;
     return { shops: [], totalCount: null, nextCursor: null };
   }
 }

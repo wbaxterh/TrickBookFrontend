@@ -44,11 +44,18 @@ export default function ConversationsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  const [loadFailed, setLoadFailed] = useState(false);
   const fetchAll = useCallback(async () => {
-    const [active, reqs] = await Promise.all([getConversations('active'), getMessageRequests()]);
-    setPrimary(active);
-    setRequests(reqs);
-    setLoading(false);
+    try {
+      const [active, reqs] = await Promise.all([getConversations('active'), getMessageRequests()]);
+      setPrimary(active);
+      setRequests(reqs);
+      setLoadFailed(false);
+    } catch {
+      setLoadFailed(true);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useFocusEffect(
@@ -210,12 +217,18 @@ export default function ConversationsScreen() {
                 color={theme.textSecondary}
               />
               <Text style={[styles.emptyTitle, { color: theme.text }]}>
-                {tab === 'requests' ? 'No requests' : 'No messages yet'}
+                {loadFailed
+                  ? 'Couldn’t load messages'
+                  : tab === 'requests'
+                    ? 'No requests'
+                    : 'No messages yet'}
               </Text>
               <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-                {tab === 'requests'
-                  ? 'Messages from riders who aren’t your homies show up here'
-                  : 'Tap the compose button to start a chat'}
+                {loadFailed
+                  ? 'Pull down to retry.'
+                  : tab === 'requests'
+                    ? 'Messages from riders who aren’t your homies show up here'
+                    : 'Tap the compose button to start a chat'}
               </Text>
             </View>
           }
