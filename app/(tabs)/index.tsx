@@ -5,9 +5,7 @@
  * Layout:
  * - Header: Avatar + "Yo, {name}!" + messages icon (badge) + settings icon
  * - Next session: editable rider focus
- * - Companion Widget: Kaori AI companion quick-launch
- * - Current Goals: Horizontal scroll of GoalCards
- * - Personalized film and event discovery
+ * - Personalized films, events and nearby spots
  */
 
 import { Ionicons } from '@expo/vector-icons';
@@ -24,12 +22,12 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CompanionWidget, GoalCard } from '@/components/home';
 import { AskKaori } from '@/components/home/AskKaori';
 import { Discover } from '@/components/home/Discover';
+import { NearbySpots } from '@/components/home/NearbySpots';
 import { NextSession } from '@/components/home/NextSession';
 import { GlobalSearch } from '@/components/search/GlobalSearch';
-import { Avatar, Card, CountBadge, IconButton, SectionHeader } from '@/components/ui';
+import { Avatar, CountBadge, IconButton } from '@/components/ui';
 import { colors as brandColors } from '@/constants/colors';
 import { apiClient } from '@/lib/api/client';
 import { type FeedPost, getUserPosts } from '@/lib/api/feed';
@@ -60,7 +58,6 @@ function RiderHome({ account }: { account: string }) {
 
   const [trickLists, setTrickLists] = useState<TrickList[]>([]);
   const [listError, setListError] = useState(false);
-  const [listsReady, setListsReady] = useState(false);
   const request = useRef(0);
   const refreshLists = useCallback(async () => {
     if (!token) return;
@@ -73,8 +70,6 @@ function RiderHome({ account }: { account: string }) {
       }
     } catch {
       if (id === request.current) setListError(true);
-    } finally {
-      if (id === request.current) setListsReady(true);
     }
   }, [account, token]);
   useFocusEffect(
@@ -90,6 +85,9 @@ function RiderHome({ account }: { account: string }) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [focus, setFocus] = useState<Goal | null>(null);
+  const [spotCover, setSpotCover] = useState<string>();
+  const [eventCover, setEventCover] = useState<string>();
+  const [filmCover, setFilmCover] = useState<string>();
   const [uploads, setUploads] = useState<FeedPost[]>([]);
   const sport = user?.sports?.[0];
   useFocusEffect(
@@ -143,13 +141,9 @@ function RiderHome({ account }: { account: string }) {
   }, [fetchData, refreshLists]);
 
   // Extract current goals from trick lists
-  const currentGoals = unfinished(trickLists).slice(0, 5);
-  const cover = ownCover(
-    uploads,
-    account,
-    sport,
-    focus === 'tricks' ? currentGoals[0]?.name : undefined,
-  );
+  const next = listError ? undefined : unfinished(trickLists)[0];
+  const trickCover =
+    ownCover(uploads, account, sport, next?.name) ?? ownCover(uploads, account, sport);
 
   // Get user display name and avatar
   const displayName = user?.name || 'Rider';
@@ -269,117 +263,42 @@ function RiderHome({ account }: { account: string }) {
           <>
             <View style={styles.sectionPadded}>
               <NextSession
-                cover={cover}
+                covers={{
+                  tricks: trickCover,
+                  events: eventCover,
+                  videos: filmCover,
+                  spots: spotCover,
+                }}
                 onFocus={setFocus}
                 account={account}
                 sport={user?.sports?.[0]}
                 onboarding={user?.onboarding}
-                next={listError ? undefined : currentGoals[0]}
+                next={next}
               />
+              {listError && focus === 'tricks' && (
+                <Pressable accessibilityRole="button" onPress={refreshLists}>
+                  <Text style={{ color: theme.text, paddingVertical: 14 }}>
+                    Couldn’t load your lists. Tap to retry.
+                  </Text>
+                </Pressable>
+              )}
             </View>
 
             <Discover
+              onEventCover={setEventCover}
+              onFilmCover={setFilmCover}
               account={account}
               sports={user?.sports}
               focus={focus}
               refreshing={refreshing}
             />
-            {/* Companion Widget */}
-            <View style={styles.sectionPadded}>
-              <CompanionWidget
-                bot={companion}
-                // Primary press drops straight into the 3D voice stage (Kaori only
-                // has a stage so far; other bots fall back to text chat).
-                onPress={() => {
-                  if (!companion) return;
-                  const hasStage = (companion.botCharacter ?? companion.name)
-                    .toLowerCase()
-                    .includes('kaori');
-                  if (hasStage) {
-                    router.push({
-                      pathname: '/companion-stage/[botId]',
-                      params: { botId: companion._id, name: companion.name },
-                    });
-                  } else {
-                    router.push(`/(tabs)/homies/bot-chat/${companion._id}`);
-                  }
-                }}
-                // Secondary button always offers the text chat.
-                onChat={() =>
-                  kaori
-                    ? router.push({
-                        pathname: '/kaori',
-                        params: { botId: kaori._id, history: '1' },
-                      })
-                    : companion && router.push(`/(tabs)/homies/bot-chat/${companion._id}`)
-                }
-              />
-            </View>
-
-            {/* Current Goals - Horizontal Scroll */}
-            <View style={styles.section}>
-              <View style={styles.sectionHeaderPadded}>
-                <SectionHeader
-                  title="Current Goals"
-                  action={{
-                    label: 'View All',
-                    onPress: () =>
-                      router.push({ pathname: '/(tabs)/trickbook', params: { tab: 'mylists' } }),
-                  }}
-                />
-              </View>
-
-              {!listsReady ? (
-                <ActivityIndicator color={colors.primary} />
-              ) : listError ? (
-                <Pressable
-                  accessibilityRole="button"
-                  style={styles.sectionPadded}
-                  onPress={refreshLists}
-                >
-                  <Text style={{ color: theme.text, paddingVertical: 14 }}>
-                    Couldn’t load your lists. Tap to retry.
-                  </Text>
-                </Pressable>
-              ) : currentGoals.length > 0 ? (
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.goalsScroll}
-                >
-                  {currentGoals.map((goal) => (
-                    <GoalCard
-                      key={goal.id}
-                      trickName={goal.name}
-                      status={goal.learning ? 'learning' : 'notStarted'}
-                      onUpdate={() => {
-                        router.push({
-                          pathname: '/(tabs)/trickbook/list/[listId]',
-                          params: { listId: goal.listId, focusTrick: goal.id },
-                        });
-                      }}
-                    />
-                  ))}
-                </ScrollView>
-              ) : (
-                <View style={styles.sectionPadded}>
-                  <Card padding="lg">
-                    <View style={styles.emptyState}>
-                      <Ionicons name="list-outline" size={40} color={theme.textSecondary} />
-                      <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
-                        No open tricks. Pick something to work on next.
-                      </Text>
-                      <Pressable
-                        style={[styles.emptyButton, { backgroundColor: colors.primary }]}
-                        onPress={() => router.push('/(tabs)/trickbook')}
-                      >
-                        <Text style={styles.emptyButtonText}>Open TrickBook</Text>
-                      </Pressable>
-                    </View>
-                  </Card>
-                </View>
-              )}
-            </View>
+            <NearbySpots
+              key={sport || 'all'}
+              sports={user?.sports}
+              refreshing={refreshing}
+              onCover={setSpotCover}
+              featured={focus === 'spots'}
+            />
           </>
         )}
       </ScrollView>
@@ -445,48 +364,8 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   searchInput: { flex: 1, fontSize: 16 },
-  actionsRow: {
-    flexDirection: 'row',
-    paddingHorizontal: 20,
-    gap: 12,
-    marginBottom: 16,
-  },
-  section: {
-    marginBottom: 20,
-  },
-  sectionHeaderPadded: {
-    paddingHorizontal: 20,
-  },
   sectionPadded: {
     paddingHorizontal: 20,
     marginBottom: 16,
-  },
-  goalsScroll: {
-    paddingHorizontal: 20,
-    gap: 12,
-  },
-  activityScroll: {
-    paddingHorizontal: 20,
-    gap: 12,
-  },
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 24,
-  },
-  emptyText: {
-    fontSize: 14,
-    textAlign: 'center',
-    marginTop: 12,
-    marginBottom: 16,
-  },
-  emptyButton: {
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 8,
-  },
-  emptyButtonText: {
-    color: '#000000',
-    fontSize: 14,
-    fontWeight: '600',
   },
 });

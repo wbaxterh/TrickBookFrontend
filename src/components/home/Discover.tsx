@@ -12,11 +12,15 @@ import { useThemeContext } from '@/lib/providers/ThemeProvider';
 import { type Goal, goalRoute, sportLabel } from '@/lib/riderFocus';
 
 export function Discover({
+  onEventCover,
+  onFilmCover,
   account,
   sports,
   focus,
   refreshing,
 }: {
+  onEventCover: (uri?: string) => void;
+  onFilmCover: (uri?: string) => void;
   account: string;
   sports?: string[];
   focus: Goal | null;
@@ -85,6 +89,12 @@ export function Discover({
   );
   const event = pickEvent([...bookmarks, ...events], saved, sports || []);
   const picks = history ? recommend(library, sports || [], history) : [];
+  const eventImage = [event, ...events].find((item) => item?.image?.startsWith('https://'))?.image;
+  const filmImage = picks.map(getThumbnailUrl).find((url) => url?.startsWith('https://'));
+  useEffect(() => {
+    onEventCover(eventImage);
+    onFilmCover(filmImage);
+  }, [eventImage, filmImage, onEventCover, onFilmCover]);
   const reset = () =>
     Alert.alert(
       'Reset film history?',

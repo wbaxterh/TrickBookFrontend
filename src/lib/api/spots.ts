@@ -190,24 +190,29 @@ export async function getMapPins(
   sportType?: string,
   category?: string,
 ): Promise<MapPin[]> {
-  try {
-    const params = new URLSearchParams({
-      minLat: bounds.minLat.toString(),
-      maxLat: bounds.maxLat.toString(),
-      minLng: bounds.minLng.toString(),
-      maxLng: bounds.maxLng.toString(),
-    });
-    if (sportType && sportType !== 'all') params.append('sportType', sportType);
-    if (category && category !== 'all') params.append('category', category);
+  return loadMapPins(bounds, sportType, category).catch(() => []);
+}
 
-    const response = await apiClient.get<MapPin[]>(
-      `${ENDPOINTS.spots.list}/map-pins?${params.toString()}`,
-      { skipAuth: true },
-    );
-    return response || [];
-  } catch (_error) {
-    return [];
-  }
+export async function loadMapPins(
+  bounds: MapBounds,
+  sportType?: string,
+  category?: string,
+): Promise<MapPin[]> {
+  const params = new URLSearchParams({
+    minLat: bounds.minLat.toString(),
+    maxLat: bounds.maxLat.toString(),
+    minLng: bounds.minLng.toString(),
+    maxLng: bounds.maxLng.toString(),
+  });
+  if (sportType && sportType !== 'all') params.append('sportType', sportType);
+  if (category && category !== 'all') params.append('category', category);
+
+  const response = await apiClient.get<MapPin[]>(
+    `${ENDPOINTS.spots.list}/map-pins?${params.toString()}`,
+    { skipAuth: true },
+  );
+  if (!Array.isArray(response)) throw new Error('Unable to load map pins');
+  return response;
 }
 
 /**

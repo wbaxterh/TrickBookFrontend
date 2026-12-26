@@ -15,7 +15,7 @@ import {
 } from '@/lib/riderFocus';
 
 type Props = {
-  cover?: string;
+  covers?: Partial<Record<Goal, string | undefined>>;
   onFocus?: (value: Goal | null) => void;
   onCoach?: () => void;
   account: string;
@@ -30,7 +30,7 @@ const copy = {
   videos: ['Pick a film', 'Open Couch'],
 };
 
-export function NextSession({ account, onboarding, sport, next, cover, onFocus, onCoach }: Props) {
+export function NextSession({ account, onboarding, sport, next, covers, onFocus, onCoach }: Props) {
   const { theme: palette, colors } = useThemeContext();
   const key = `home-focus:v1:${account}`;
   const [pin, setPin] = useState<Goal | null>(null);
@@ -72,6 +72,7 @@ export function NextSession({ account, onboarding, sport, next, cover, onFocus, 
     }
   }
   const goal = focusFor(onboarding, !!next, choice ?? pin);
+  const cover = goal ? covers?.[goal] : undefined;
   const resume = goal === 'tricks' ? next : undefined;
   const [broken, setBroken] = useState<string>();
   const poster = !editing && !!goal && !!cover && broken !== cover;
@@ -89,6 +90,7 @@ export function NextSession({ account, onboarding, sport, next, cover, onFocus, 
       {poster && (
         <View style={styles.cover} pointerEvents="none">
           <Image
+            key={cover}
             accessible={false}
             source={{ uri: cover }}
             onError={() => setBroken(cover)}
