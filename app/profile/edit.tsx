@@ -105,6 +105,9 @@ export default function EditProfileScreen() {
   // Basic info
   const [name, setName] = useState(user?.name || '');
   const [selectedSports, setSelectedSports] = useState<string[]>(user?.sports || []);
+  const [levels, setLevels] = useState<Record<string, string>>(
+    user?.riderProfile?.trickLevels ?? {},
+  );
   const [imageUri, setImageUri] = useState(user?.imageUri || '');
   const [avatarChange, setAvatarChange] = useState<'upload' | 'icon' | null>(null);
 
@@ -215,6 +218,12 @@ export default function EditProfileScreen() {
       if (!sameAccount()) return;
       const current = await getUserProfile(id);
       const profile = { ...current.riderProfile };
+      for (const sport of selectedSports) {
+        if (levels[sport] === user?.riderProfile?.trickLevels?.[sport]) continue;
+        profile.trickLevels = { ...profile.trickLevels };
+        if (levels[sport]) profile.trickLevels[sport] = levels[sport];
+        else delete profile.trickLevels[sport];
+      }
       for (const [field, value] of Object.entries(riderProfile)) {
         if (field === 'avatarType' || field === 'avatarIcon') continue;
         if (value !== (user?.riderProfile?.[field as keyof RiderProfile] ?? ''))
@@ -508,19 +517,53 @@ export default function EditProfileScreen() {
                     onPress={() => toggleSport(sport.id)}
                   >
                     <Text style={styles.sportEmoji}>{sport.emoji}</Text>
-                    <Text
-                      style={[
-                        styles.sportName,
-                        { color: isSelected ? colors.primary : theme.text },
-                      ]}
-                    >
-                      {sport.name}
-                    </Text>
+                    <Text style={[styles.sportName, { color: theme.text }]}>{sport.name}</Text>
                   </Pressable>
                 );
               })}
             </View>
           </View>
+
+          {selectedSports.length > 0 && (
+            <View style={styles.section}>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>Trick level</Text>
+              <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
+                Auto uses your TrickLists. Pick a level to tune Explore tricks for each sport.
+              </Text>
+              {SPORT_CATEGORIES.filter((s) => selectedSports.includes(s.id)).map((s) => (
+                <View key={s.id} style={{ marginBottom: 12, gap: 8 }}>
+                  <Text style={{ color: theme.text, fontWeight: '700' }}>{s.name}</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                    {['', 'Beginner', 'Intermediate', 'Advanced', 'Expert'].map((level) => {
+                      const selected = (levels[s.id] || '') === level;
+                      return (
+                        <Pressable
+                          key={level}
+                          accessibilityLabel={`${s.name}: ${level || 'Auto'}`}
+                          accessibilityRole="radio"
+                          accessibilityState={{ checked: selected }}
+                          onPress={() => setLevels((old) => ({ ...old, [s.id]: level }))}
+                          style={{
+                            minHeight: 44,
+                            justifyContent: 'center',
+                            backgroundColor: selected ? colors.primary : theme.surface,
+                            borderRadius: 12,
+                            paddingHorizontal: 12,
+                          }}
+                        >
+                          <Text
+                            style={{ fontWeight: '600', color: selected ? '#171717' : theme.text }}
+                          >
+                            {level || 'Auto'}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ))}
+            </View>
+          )}
 
           {/* Rider Details Section */}
           <View style={styles.section}>

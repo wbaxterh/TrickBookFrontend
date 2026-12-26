@@ -7,6 +7,8 @@
 import { apiClient } from './client';
 
 export interface EventVenue {
+  lat?: number;
+  lng?: number;
   name?: string;
   address?: string;
   city?: string;

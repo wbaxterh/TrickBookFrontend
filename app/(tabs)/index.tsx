@@ -24,6 +24,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AskKaori } from '@/components/home/AskKaori';
 import { Discover } from '@/components/home/Discover';
+import { ExploreTricks } from '@/components/home/ExploreTricks';
 import { NearbySpots } from '@/components/home/NearbySpots';
 import { NextSession } from '@/components/home/NextSession';
 import { GlobalSearch } from '@/components/search/GlobalSearch';
@@ -34,6 +35,7 @@ import { type FeedPost, getUserPosts } from '@/lib/api/feed';
 import { getUnreadCount } from '@/lib/api/messages';
 import { loadUserTrickLists } from '@/lib/api/trickbook';
 import { ownCover } from '@/lib/homePicks';
+import type { Point } from '@/lib/nearby';
 import { useThemeContext } from '@/lib/providers/ThemeProvider';
 import type { Goal } from '@/lib/riderFocus';
 import { unfinished } from '@/lib/riderFocus';
@@ -86,6 +88,7 @@ function RiderHome({ account }: { account: string }) {
   const [refreshing, setRefreshing] = useState(false);
   const [focus, setFocus] = useState<Goal | null>(null);
   const [spotCover, setSpotCover] = useState<string>();
+  const [position, setPosition] = useState<Point>();
   const [eventCover, setEventCover] = useState<string>();
   const [filmCover, setFilmCover] = useState<string>();
   const [uploads, setUploads] = useState<FeedPost[]>([]);
@@ -284,20 +287,27 @@ function RiderHome({ account }: { account: string }) {
               )}
             </View>
 
-            <Discover
-              onEventCover={setEventCover}
-              onFilmCover={setFilmCover}
-              account={account}
-              sports={user?.sports}
-              focus={focus}
-              refreshing={refreshing}
-            />
             <NearbySpots
+              onPosition={setPosition}
               key={sport || 'all'}
               sports={user?.sports}
               refreshing={refreshing}
               onCover={setSpotCover}
               featured={focus === 'spots'}
+            />
+            <Discover
+              onEventCover={setEventCover}
+              onFilmCover={setFilmCover}
+              account={account}
+              sports={user?.sports}
+              position={position}
+              refreshing={refreshing}
+            />
+            <ExploreTricks
+              sports={user?.sports}
+              levels={user?.riderProfile?.trickLevels}
+              lists={trickLists}
+              refreshing={refreshing}
             />
           </>
         )}

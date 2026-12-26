@@ -1,6 +1,7 @@
 import type { CouchVideo } from './api/couch';
 import type { TrickEvent } from './api/events';
 import type { FeedPost } from './api/feed';
+import { distanceMiles, type Point } from './nearby';
 
 export function ownCover(posts: FeedPost[], account: string, sport?: string, trick?: string) {
   const mine = posts.filter(
@@ -27,12 +28,30 @@ export function ownCover(posts: FeedPost[], account: string, sport?: string, tri
     .map((p) => p.signedThumbnailUrl || p.thumbnailUrl || p.imageUrls?.[0])
     .find((uri) => uri?.startsWith('https://'));
 }
+export function venueMiles(event: TrickEvent, center?: Point) {
+  const { lat, lng } = event.venue ?? {};
+  if (
+    !center ||
+    event.isOnline ||
+    typeof lat !== 'number' ||
+    typeof lng !== 'number' ||
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    Math.abs(lat) > 90 ||
+    Math.abs(lng) > 180 ||
+    (lat === 0 && lng === 0)
+  )
+    return undefined;
+  return distanceMiles(center, { latitude: lat, longitude: lng });
+}
 export function pickEvent(
   events: TrickEvent[],
   saved: string[],
   sports: string[],
   now = Date.now(),
+  center?: Point,
 ) {
+  const distance = (event: TrickEvent) => Math.min(101, venueMiles(event, center) ?? 101);
   const score = (e: TrickEvent) =>
     saved.includes(e._id) ? 2 : e.sports?.some((s) => sports.includes(s)) ? 1 : 0;
   return events
@@ -44,7 +63,12 @@ export function pickEvent(
         Date.parse(e.endAt || e.startAt || '') >= now &&
         (!sports.length || score(e) > 0),
     )
-    .sort((a, b) => score(b) - score(a) || Date.parse(a.startAt!) - Date.parse(b.startAt!))[0];
+    .sort(
+      (a, b) =>
+        distance(a) - distance(b) ||
+        score(b) - score(a) ||
+        Date.parse(a.startAt!) - Date.parse(b.startAt!),
+    )[0];
 }
 
 export type Signal = 'opened' | 'played' | 'finished' | 'seen';

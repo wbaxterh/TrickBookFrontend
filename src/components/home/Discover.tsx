@@ -7,23 +7,24 @@ import { type CouchVideo, getThumbnailUrl, getVideos } from '@/lib/api/couch';
 import { getEvent, getEvents, type TrickEvent } from '@/lib/api/events';
 import { formatEventDate, formatEventLocation } from '@/lib/eventFormat';
 import { historyFor, logFilm } from '@/lib/filmHistory';
-import { catalogSport, type History, pickEvent, recommend } from '@/lib/homePicks';
+import { catalogSport, type History, pickEvent, recommend, venueMiles } from '@/lib/homePicks';
+import type { Point } from '@/lib/nearby';
 import { useThemeContext } from '@/lib/providers/ThemeProvider';
-import { type Goal, goalRoute, sportLabel } from '@/lib/riderFocus';
+import { goalRoute, sportLabel } from '@/lib/riderFocus';
 
 export function Discover({
   onEventCover,
   onFilmCover,
   account,
   sports,
-  focus,
+  position,
   refreshing,
 }: {
   onEventCover: (uri?: string) => void;
   onFilmCover: (uri?: string) => void;
   account: string;
   sports?: string[];
-  focus: Goal | null;
+  position?: Point;
   refreshing: boolean;
 }) {
   const { theme } = useThemeContext();
@@ -45,17 +46,22 @@ export function Discover({
     ]).then((groups) => {
       if (live) setLibrary(groups.flat());
     });
-    getEvents({ sport })
-      .then((result) => {
-        if (live) setEvents(result.events);
-      })
-      .catch(() => {
-        if (live) setEvents([]);
-      });
+    const filters = sports?.length
+      ? [...new Set(sports)].slice(0, 3).map((sport) => ({ sport }))
+      : [{}];
+    Promise.all(
+      filters.map((filter) =>
+        getEvents(filter)
+          .then((page) => page.events)
+          .catch(() => []),
+      ),
+    ).then((groups) => {
+      if (live) setEvents(groups.flat());
+    });
     return () => {
       live = false;
     };
-  }, [sport, refreshing]);
+  }, [sport, sports, refreshing]);
   useFocusEffect(
     useCallback(() => {
       let live = true;
@@ -87,7 +93,8 @@ export function Discover({
       };
     }, [account, refreshing]),
   );
-  const event = pickEvent([...bookmarks, ...events], saved, sports || []);
+  const event = pickEvent([...bookmarks, ...events], saved, sports || [], Date.now(), position);
+  const miles = event && venueMiles(event, position);
   const picks = history ? recommend(library, sports || [], history) : [];
   const eventImage = [event, ...events].find((item) => item?.image?.startsWith('https://'))?.image;
   const filmImage = picks.map(getThumbnailUrl).find((url) => url?.startsWith('https://'));
@@ -165,9 +172,7 @@ export function Discover({
   const calendar = !!event && (
     <View key="events" style={styles.block}>
       <View style={styles.row}>
-        <Text style={[styles.heading, primary]}>
-          {event && saved.includes(event._id) ? 'Saved event' : 'Coming up'}
-        </Text>
+        <Text style={[styles.heading, primary]}>Events coming up</Text>
         <Pressable
           accessibilityRole="button"
           style={styles.tap}
@@ -190,20 +195,26 @@ export function Discover({
               {event.title}
             </Text>
             <Text style={muted}>
-              {[formatEventDate(event), formatEventLocation(event)].filter(Boolean).join(' · ')}
+              {[
+                saved.includes(event._id) ? 'Saved' : null,
+                formatEventDate(event),
+                formatEventLocation(event),
+                miles !== undefined
+                  ? `${miles < 1 ? 'Under 1' : Math.round(miles).toLocaleString()} mi away`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </Text>
           </View>
         </Pressable>
       )}
     </View>
   );
-  const imminent =
-    event && saved.includes(event._id) && Date.parse(event.startAt!) < Date.now() + 7 * 86400000;
   return (
     <>
-      {focus === 'events' || (imminent && focus !== 'videos')
-        ? [calendar, films]
-        : [films, calendar]}
+      {films}
+      {calendar}
     </>
   );
 }

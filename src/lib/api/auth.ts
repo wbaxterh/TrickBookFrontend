@@ -44,6 +44,7 @@ export interface User {
     age?: string;
     nationality?: string;
     riderStyle?: string;
+    trickLevels?: Record<string, string>;
     motto?: string;
     sickestTrick?: string;
     alternateSport?: string;

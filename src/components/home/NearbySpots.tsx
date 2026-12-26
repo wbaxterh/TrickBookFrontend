@@ -13,14 +13,14 @@ import {
   View,
 } from 'react-native';
 import { getSpots, loadMapPins } from '@/lib/api/spots';
-import { nearbyBounds, nearbyPicks, radiusMiles } from '@/lib/nearby';
+import { nearbyBounds, nearbyPicks, type Point, radiusMiles } from '@/lib/nearby';
 import { useThemeContext } from '@/lib/providers/ThemeProvider';
 import { goalRoute } from '@/lib/riderFocus';
 
 type Status = 'checking' | 'permission' | 'settings' | 'unavailable' | 'error' | 'ready';
 const hints = {
   checking: 'Finding parks and spots…',
-  permission: 'See photos and distances for places to ride nearby.',
+  permission: 'Find spots and events close to you.',
   settings: 'Allow location in Settings to see nearby spots.',
   unavailable: 'Couldn’t get your location. Check Location Services.',
   error: 'Couldn’t load nearby spots.',
@@ -31,11 +31,13 @@ export function NearbySpots({
   sports,
   refreshing,
   onCover,
+  onPosition,
   featured,
 }: {
   sports?: string[];
   refreshing: boolean;
   onCover: (uri?: string) => void;
+  onPosition: (position?: Point) => void;
   featured: boolean;
 }) {
   const { theme } = useThemeContext();
@@ -53,6 +55,7 @@ export function NearbySpots({
       let failure: Status = 'unavailable';
       const clear = (reason: Status) => {
         if (request.current === id) {
+          if (reason !== 'error') onPosition(undefined);
           setSpots([]);
           setStatus(reason);
         }
@@ -82,6 +85,7 @@ export function NearbySpots({
           ]));
         if (request.current !== id) return;
         failure = 'error';
+        onPosition({ latitude: position.coords.latitude, longitude: position.coords.longitude });
         const pins = await loadMapPins(nearbyBounds(position.coords));
         if (request.current === id) {
           setSpots(nearbyPicks(pins, position.coords, sports || []));
@@ -94,7 +98,7 @@ export function NearbySpots({
         if (ask) permissionOpen.current = false;
       }
     },
-    [sports],
+    [sports, onPosition],
   );
   useFocusEffect(
     useCallback(() => {

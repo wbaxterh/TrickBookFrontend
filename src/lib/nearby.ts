@@ -17,6 +17,14 @@ export function nearbyBounds({ latitude, longitude }: Point) {
     maxLng: max - min >= 360 ? 180 : max > 180 ? max - 360 : max,
   };
 }
+export function distanceMiles(center: Point, pin: Point) {
+  const a =
+    Math.sin(((pin.latitude - center.latitude) * rad) / 2) ** 2 +
+    Math.cos(center.latitude * rad) *
+      Math.cos(pin.latitude * rad) *
+      Math.sin(((pin.longitude - center.longitude) * rad) / 2) ** 2;
+  return 2 * 3958.8 * Math.asin(Math.sqrt(Math.min(1, a)));
+}
 export function nearbyPicks(pins: MapPin[], center: Point, sports: string[]) {
   const seen = new Set<string>();
   return pins
@@ -31,12 +39,7 @@ export function nearbyPicks(pins: MapPin[], center: Point, sports: string[]) {
         Math.abs(pin.longitude) > 180
       )
         return [];
-      const a =
-        Math.sin(((pin.latitude - center.latitude) * rad) / 2) ** 2 +
-        Math.cos(center.latitude * rad) *
-          Math.cos(pin.latitude * rad) *
-          Math.sin(((pin.longitude - center.longitude) * rad) / 2) ** 2;
-      const miles = 2 * 3958.8 * Math.asin(Math.sqrt(Math.min(1, a)));
+      const miles = distanceMiles(center, pin);
       if (miles > radiusMiles) return [];
       const match = pin.sportTypes?.some((s) => sports.includes(s));
       const rating = Number.isFinite(pin.rating) ? Math.max(0, Math.min(5, pin.rating ?? 0)) : 0;
