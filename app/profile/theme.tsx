@@ -58,7 +58,13 @@ export default function ThemeScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
       {/* Header */}
       <View style={styles.header}>
-        <Pressable style={styles.backButton} onPress={() => router.back()} hitSlop={8}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          style={styles.backButton}
+          onPress={() => router.back()}
+          hitSlop={8}
+        >
           <Ionicons name="arrow-back" size={24} color={theme.text} />
         </Pressable>
         <Text style={[styles.headerTitle, { color: theme.text }]}>Theme</Text>
@@ -73,7 +79,7 @@ export default function ThemeScreen() {
         {/* Current Theme Display */}
         <View style={styles.currentSection}>
           <View style={[styles.currentBadge, { backgroundColor: `${colors.primary}20` }]}>
-            <Ionicons name={currentThemeIcon} size={32} color={colors.primary} />
+            <Ionicons name={currentThemeIcon} size={32} color={theme.text} />
           </View>
           <Text style={[styles.currentLabel, { color: theme.textSecondary }]}>Current theme</Text>
           <Text style={[styles.currentValue, { color: theme.text }]}>{currentThemeLabel} Mode</Text>
@@ -102,6 +108,8 @@ export default function ThemeScreen() {
 
             return (
               <Pressable
+                accessibilityRole="radio"
+                accessibilityState={{ checked: isSelected }}
                 key={option.id}
                 style={[
                   styles.optionCard,
@@ -124,14 +132,10 @@ export default function ThemeScreen() {
                   <Ionicons
                     name={option.icon}
                     size={24}
-                    color={isSelected ? colors.primary : theme.textSecondary}
+                    color={isSelected ? theme.text : theme.textSecondary}
                   />
                 </View>
-                <Text
-                  style={[styles.optionLabel, { color: isSelected ? colors.primary : theme.text }]}
-                >
-                  {option.label}
-                </Text>
+                <Text style={[styles.optionLabel, { color: theme.text }]}>{option.label}</Text>
                 {isSelected && (
                   <View style={[styles.activeBadge, { backgroundColor: colors.primary }]}>
                     <Text style={styles.activeBadgeText}>Active</Text>

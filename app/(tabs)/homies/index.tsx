@@ -443,7 +443,7 @@ export default function HomiesScreen() {
             ) : null
           }
           ListEmptyComponent={
-            companions.length === 0 ? (
+            homiesError || companions.length === 0 ? (
               <View style={styles.emptyContainer}>
                 <Ionicons name="people-outline" size={48} color={theme.textSecondary} />
                 <Text
@@ -453,7 +453,9 @@ export default function HomiesScreen() {
                   {homiesError ? 'Couldn’t load homies. Tap to retry.' : 'No homies yet'}
                 </Text>
                 <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-                  Find riders to add as homies
+                  {homiesError
+                    ? 'Check your connection and try again.'
+                    : 'Find riders to add as homies'}
                 </Text>
               </View>
             ) : null

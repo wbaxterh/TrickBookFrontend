@@ -320,7 +320,11 @@ export default function TrickBookScreen() {
               onEndReachedThreshold={0.5}
               ListFooterComponent={
                 loadFailed ? (
-                  <Pressable accessibilityRole="button" onPress={() => fetchTricks()}>
+                  <Pressable
+                    accessibilityRole="button"
+                    style={{ minHeight: 48, justifyContent: 'center' }}
+                    onPress={() => fetchTricks()}
+                  >
                     <Text style={[styles.emptyText, { color: theme.text }]}>
                       Could not load tricks. Tap to retry.
                     </Text>

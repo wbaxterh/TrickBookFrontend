@@ -114,27 +114,9 @@ export default function AddSpotScreen() {
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
   const [sportModalVisible, setSportModalVisible] = useState(false);
 
-  // Get user location on mount
-  useEffect(() => {
-    (async () => {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status === 'granted') {
-        const location = await Location.getCurrentPositionAsync({});
-        const coords = {
-          latitude: location.coords.latitude,
-          longitude: location.coords.longitude,
-        };
-        setUserLocation(coords);
-        setSelectedLocation(coords);
-
-        // Reverse geocode to get initial address
-        const geocodeResult = await reverseGeocode(coords.latitude, coords.longitude);
-        if (geocodeResult.city) setCity(geocodeResult.city);
-        if (geocodeResult.state) setState(geocodeResult.state);
-        if (geocodeResult.address) setLocationAddress(geocodeResult.address);
-      }
-    })();
-  }, []);
+  const pinRequest = useRef(0);
+  const locating = useRef(false);
+  const [finding, setFinding] = useState(false);
 
   // Fetch sport types and spot categories
   useEffect(() => {
@@ -145,6 +127,10 @@ export default function AddSpotScreen() {
   // Handle map press to drop pin
   const handleMapPress = useCallback(async (event: any) => {
     const { coordinate } = event.nativeEvent;
+    const request = ++pinRequest.current;
+    setLocationAddress('');
+    setCity('');
+    setState('');
     setSelectedLocation(coordinate);
     setLocationName('');
     setSelectedPlaceId(null);
@@ -153,12 +139,13 @@ export default function AddSpotScreen() {
     setLoading(true);
     try {
       const result = await reverseGeocode(coordinate.latitude, coordinate.longitude);
+      if (request !== pinRequest.current) return;
       if (result.address) setLocationAddress(result.address);
       if (result.city) setCity(result.city);
       if (result.state) setState(result.state);
     } catch (_error) {
     } finally {
-      setLoading(false);
+      if (request === pinRequest.current) setLoading(false);
     }
   }, []);
 
@@ -186,6 +173,8 @@ export default function AddSpotScreen() {
 
   // Handle search result selection
   const handleSelectPlace = useCallback((place: PlaceSearchResult) => {
+    ++pinRequest.current;
+    setLoading(false);
     setSelectedLocation({
       latitude: place.latitude,
       longitude: place.longitude,
@@ -245,18 +234,34 @@ export default function AddSpotScreen() {
   }, [selectedLocation]);
 
   // Center on user location
-  const centerOnUser = useCallback(() => {
-    if (userLocation) {
+  const centerOnUser = useCallback(async () => {
+    if (locating.current) return;
+    const request = pinRequest.current;
+    locating.current = true;
+    setFinding(true);
+    try {
+      const { granted } = await Location.requestForegroundPermissionsAsync();
+      if (!granted) {
+        Alert.alert('Location is off', 'Search for a place or tap the map to drop a pin.');
+        return;
+      }
+      const { coords } = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      if (request !== pinRequest.current) return;
+      const center = { latitude: coords.latitude, longitude: coords.longitude };
+      setUserLocation(center);
       mapRef.current?.animateToRegion(
-        {
-          ...userLocation,
-          latitudeDelta: 0.01,
-          longitudeDelta: 0.01,
-        },
+        { ...center, latitudeDelta: 0.01, longitudeDelta: 0.01 },
         500,
       );
+    } catch {
+      Alert.alert('Couldn’t locate you', 'Search for a place or tap the map to drop a pin.');
+    } finally {
+      locating.current = false;
+      setFinding(false);
     }
-  }, [userLocation]);
+  }, []);
 
   // Proceed to details step
   const proceedToDetails = useCallback(() => {
@@ -447,7 +452,7 @@ export default function AddSpotScreen() {
         style={styles.map}
         provider={PROVIDER_GOOGLE}
         customMapStyle={isDark ? darkMapStyle : []}
-        showsUserLocation
+        showsUserLocation={!!userLocation}
         showsMyLocationButton={false}
         onPress={handleMapPress}
         initialRegion={
@@ -579,13 +584,19 @@ export default function AddSpotScreen() {
         <Pressable
           style={[styles.mapControlButton, { backgroundColor: YELLOW }]}
           onPress={centerOnUser}
+          accessibilityRole="button"
+          accessibilityLabel="Center map on my location"
+          disabled={finding}
+          accessibilityState={{ busy: finding }}
         >
-          <Ionicons name="navigate" size={20} color={DARK} />
+          <Ionicons name={finding ? 'time-outline' : 'navigate'} size={20} color={DARK} />
         </Pressable>
         {selectedLocation && (
           <Pressable
             style={[styles.mapControlButton, { backgroundColor: YELLOW }]}
             onPress={openStreetView}
+            accessibilityRole="button"
+            accessibilityLabel="Open street view"
           >
             <Ionicons name="eye" size={20} color={DARK} />
           </Pressable>

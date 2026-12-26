@@ -58,6 +58,8 @@ export default function ExploreVideosScreen() {
   const [hasMore, setHasMore] = useState(true);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
   // Guards against stale responses when the query/sport/sort changes rapidly.
   const reqId = useRef(0);
 
@@ -67,19 +69,28 @@ export default function ExploreVideosScreen() {
     setLoading(true);
     const timer = setTimeout(async () => {
       try {
-        const data = await getVideos({ q: query, sport, sort, limit: PAGE_SIZE, page: 1 });
+        const data = await getVideos({ q: query, sport, sort, limit: PAGE_SIZE, page: 1 }, true);
         if (id !== reqId.current) return;
+        setFailed(false);
         setVideos(data);
         setPage(1);
         setHasMore(data.length === PAGE_SIZE);
       } catch {
-        if (id === reqId.current) setVideos([]);
+        if (id === reqId.current) {
+          setFailed(true);
+          setHasMore(false);
+          setVideos([]);
+        }
       } finally {
         if (id === reqId.current) setLoading(false);
       }
     }, 250);
-    return () => clearTimeout(timer);
-  }, [query, sport, sort]);
+    setLoadingMore(false);
+    return () => {
+      clearTimeout(timer);
+      reqId.current++;
+    };
+  }, [query, sport, sort, attempt]);
 
   const loadMore = async () => {
     if (loadingMore || loading || !hasMore) return;
@@ -186,8 +197,21 @@ export default function ExploreVideosScreen() {
             <View style={styles.centered}>
               <Ionicons name="film-outline" size={48} color="rgba(255,255,255,0.4)" />
               <Text style={styles.emptyText}>
-                {query ? `No videos match “${query}”.` : 'No videos found.'}
+                {failed
+                  ? 'Couldn’t load videos.'
+                  : query
+                    ? `No videos match “${query}”.`
+                    : 'No videos found.'}
               </Text>
+              {failed && (
+                <Pressable
+                  accessibilityRole="button"
+                  style={{ padding: 16 }}
+                  onPress={() => retry((n) => n + 1)}
+                >
+                  <Text style={{ color: YELLOW, fontWeight: '700' }}>Try again</Text>
+                </Pressable>
+              )}
             </View>
           }
           renderItem={({ item }) => <ExplorePoster video={item} />}

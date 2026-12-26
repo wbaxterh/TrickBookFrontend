@@ -273,7 +273,14 @@ export default function RegisterScreen() {
               </Text>
               <Link href="/(auth)/login" asChild>
                 <Pressable>
-                  <Text style={[styles.signInLink, { color: colors.primary }]}>Sign in</Text>
+                  <Text
+                    style={[
+                      styles.signInLink,
+                      { color: theme.text, textDecorationLine: 'underline' },
+                    ]}
+                  >
+                    Sign in
+                  </Text>
                 </Pressable>
               </Link>
             </View>

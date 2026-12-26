@@ -138,6 +138,7 @@ export function EventsDiscovery({ embedded = false }: { embedded?: boolean }) {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState('');
+  const [attempt, retry] = useState(0);
   const reqId = useRef(0);
 
   useEffect(() => {
@@ -158,7 +159,7 @@ export function EventsDiscovery({ embedded = false }: { embedded?: boolean }) {
       }
     }, 250);
     return () => clearTimeout(timer);
-  }, [query, sport, date]);
+  }, [query, sport, date, attempt]);
 
   const loadMore = useCallback(async () => {
     if (loadingMore || loading || cursor === null) return;
@@ -267,6 +268,13 @@ export function EventsDiscovery({ embedded = false }: { embedded?: boolean }) {
       ) : error ? (
         <View style={styles.centered}>
           <Text style={[styles.errorText, { color: theme.textSecondary }]}>{error}</Text>
+          <Pressable
+            accessibilityRole="button"
+            style={{ padding: 16 }}
+            onPress={() => retry((n) => n + 1)}
+          >
+            <Text style={{ color: theme.text, fontWeight: '700' }}>Try again</Text>
+          </Pressable>
         </View>
       ) : (
         <FlatList

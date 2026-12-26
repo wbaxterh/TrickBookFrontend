@@ -25,18 +25,25 @@ interface LanguageRowProps {
 }
 
 function LanguageRow({ label, description, isSelected, onPress }: LanguageRowProps) {
-  const { theme, colors } = useThemeContext();
+  const { theme } = useThemeContext();
 
   return (
-    <Pressable style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]} onPress={onPress}>
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: isSelected }}
+      style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
+      onPress={onPress}
+    >
       <View style={styles.rowContent}>
         <View style={styles.rowText}>
-          <Text style={[styles.rowLabel, { color: isSelected ? colors.primary : theme.text }]}>
+          <Text
+            style={[styles.rowLabel, { color: theme.text }, isSelected && { fontWeight: '700' }]}
+          >
             {label}
           </Text>
           <Text style={[styles.rowDescription, { color: theme.textSecondary }]}>{description}</Text>
         </View>
-        {isSelected && <Ionicons name="checkmark-circle" size={22} color={colors.primary} />}
+        {isSelected && <Ionicons name="checkmark-circle" size={22} color={theme.text} />}
       </View>
     </Pressable>
   );
@@ -60,7 +67,13 @@ export default function LanguageScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top']}>
       {/* Header */}
       <View style={styles.header}>
-        <Pressable style={styles.backButton} onPress={() => router.back()} hitSlop={8}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          style={styles.backButton}
+          onPress={() => router.back()}
+          hitSlop={8}
+        >
           <Ionicons name="arrow-back" size={24} color={theme.text} />
         </Pressable>
         <Text style={[styles.headerTitle, { color: theme.text }]}>{t('language.title')}</Text>
@@ -75,7 +88,7 @@ export default function LanguageScreen() {
         {/* Current Language Display */}
         <View style={styles.currentSection}>
           <View style={[styles.currentBadge, { backgroundColor: `${colors.primary}20` }]}>
-            <Ionicons name="language" size={32} color={colors.primary} />
+            <Ionicons name="language" size={32} color={theme.text} />
           </View>
           <Text style={[styles.currentLabel, { color: theme.textSecondary }]}>
             {t('language.current')}

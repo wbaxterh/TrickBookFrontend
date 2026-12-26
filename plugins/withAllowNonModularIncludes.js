@@ -36,6 +36,11 @@ const POST_INSTALL_INJECTION = `
     installer.pods_project.targets.each do |target|
       target.build_configurations.each do |bc|
         bc.build_settings['CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES'] = 'YES'
+        # Xcode 27 rejects legacy resource bundles targeting iOS 9-14.
+        deployment = bc.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_s
+        if deployment.match?(/^[0-9]+([.][0-9]+)*$/) && Gem::Version.new(deployment) < Gem::Version.new('15.0')
+          bc.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+        end
       end
     end`;
 
