@@ -5,6 +5,7 @@
     "node": ">=20.0.0"
   },
   "scripts": {
+    "eas-build-pre-install": "node scripts/ios-release-check.cjs",
     "start": "expo start",
     "start:dev-client": "expo start --dev-client",
     "android": "expo run:android",
