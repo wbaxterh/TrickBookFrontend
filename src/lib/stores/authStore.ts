@@ -74,6 +74,8 @@ interface AuthState {
 }
 
 export interface RegisterData {
+  challengeId: string;
+  verificationCode: string;
   name: string;
   email: string;
   password: string;
