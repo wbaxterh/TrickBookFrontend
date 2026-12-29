@@ -1,15 +1,28 @@
 import { captureCampaign, clearCampaign, signupAttribution } from '../analytics/signup';
-import { appleSignIn, googleSignIn, register } from '../api/auth';
+import { appleSignIn, googleSignIn, register, requestVerification } from '../api/auth';
 import { apiClient } from '../api/client';
 
 jest.mock('../analytics', () => ({ SESSION_ID: 'session-123' }));
 jest.mock('../api/client', () => ({ apiClient: { post: jest.fn(), setToken: jest.fn() } }));
 jest.mock('@/constants/api', () => ({
-  ENDPOINTS: { auth: { register: '/users', googleAuth: '/google', appleAuth: '/apple' } },
+  ENDPOINTS: {
+    auth: {
+      register: '/users',
+      requestVerification: '/users/request-verification',
+      googleAuth: '/google',
+      appleAuth: '/apple',
+    },
+  },
 }));
 
 const post = jest.mocked(apiClient.post);
-const data = { name: 'Test', email: 'test@example.org', password: 'test-only' };
+const data = {
+  name: 'Test',
+  email: 'test@example.org',
+  password: 'test-only',
+  challengeId: 'a'.repeat(32),
+  verificationCode: '01234567',
+};
 const expected = {
   sessionId: 'session-123',
   utm_source: 'park',
@@ -32,6 +45,15 @@ test('only the first valid campaign survives, never the raw link or session over
   captureCampaign(link);
   captureCampaign('https://thetrickbook.com/?utm_source=second');
   expect(signupAttribution('session-123')).toEqual(expected);
+});
+
+test('requesting a code sends only email and the challenge token', async () => {
+  await requestVerification(data.email, 'token');
+  expect(post).toHaveBeenCalledWith(
+    '/users/request-verification',
+    { email: data.email, turnstileToken: 'token' },
+    { skipAuth: true },
+  );
 });
 
 test('email sends the touch and leaves completion to the API', async () => {

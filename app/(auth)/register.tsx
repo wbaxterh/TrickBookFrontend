@@ -18,9 +18,13 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { WebView } from 'react-native-webview';
 import { Button, IconButton } from '@/components/ui';
+import { requestVerification } from '@/lib/api/auth';
 import { useThemeContext } from '@/lib/providers/ThemeProvider';
 import { useAuthStore } from '@/lib/stores/authStore';
+
+const challengeUrl = 'https://thetrickbook.com/mobile-challenge';
 
 export default function RegisterScreen() {
   const { theme, colors } = useThemeContext();
@@ -32,12 +36,32 @@ export default function RegisterScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [localLoading, setLocalLoading] = useState(false);
+  const [token, setToken] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [challengeId, setChallengeId] = useState('');
+  const [verificationCode, setVerificationCode] = useState('');
 
   const isLoading = authLoading || localLoading;
 
+  const sendCode = async () => {
+    setLocalLoading(true);
+    try {
+      const result = await requestVerification(email.trim().toLowerCase(), token);
+      setChallengeId(result.challengeId);
+      setVerificationCode('');
+      setStep(3);
+    } catch (error: any) {
+      Alert.alert('Could not send code', error.message || 'Try again later.');
+    } finally {
+      setLocalLoading(false);
+      setToken('');
+      setAttempt((n) => n + 1);
+    }
+  };
+
   const handleNext = () => {
     if (step === 1) {
-      if (!name.trim()) {
+      if (name.trim().length < 2) {
         Alert.alert('Error', 'Please enter your name');
         return;
       }
@@ -59,6 +83,8 @@ export default function RegisterScreen() {
         Alert.alert('Error', 'Password must be at least 5 characters');
         return;
       }
+      void sendCode();
+    } else {
       void handleRegister();
     }
   };
@@ -70,6 +96,8 @@ export default function RegisterScreen() {
         name: name.trim(),
         email: email.trim().toLowerCase(),
         password,
+        challengeId,
+        verificationCode,
         sports: [],
       });
       // AuthGate will handle navigation when isAuthenticated changes
@@ -205,6 +233,28 @@ export default function RegisterScreen() {
           </>
         );
 
+      case 3:
+        return (
+          <View style={styles.form}>
+            <Text style={[styles.title, { color: theme.text }]}>Check your email</Text>
+            <Text style={{ color: theme.textSecondary }}>
+              Enter the 8-digit code sent to {email.trim()}. It expires in 10 minutes.
+            </Text>
+            <TextInput
+              accessibilityLabel="Verification code"
+              style={[styles.input, { color: theme.text, borderColor: theme.border }]}
+              value={verificationCode}
+              onChangeText={(value) => setVerificationCode(value.replace(/\D/g, ''))}
+              maxLength={8}
+              keyboardType="number-pad"
+              autoComplete="one-time-code"
+              editable={!isLoading}
+            />
+            <Pressable disabled={isLoading} onPress={() => setStep(2)}>
+              <Text style={{ color: colors.primary }}>Request another code</Text>
+            </Pressable>
+          </View>
+        );
       default:
         return null;
     }
@@ -229,13 +279,18 @@ export default function RegisterScreen() {
           <IconButton
             icon="arrow-back"
             variant="secondary"
-            onPress={() => (step > 1 ? setStep(step - 1) : router.back())}
+            onPress={() => {
+              if (isLoading) return;
+              setToken('');
+              if (step > 1) setStep(step - 1);
+              else router.back();
+            }}
             style={styles.backButton}
           />
 
           {/* Progress Indicator */}
           <View style={styles.progressContainer}>
-            {[1, 2].map((s) => (
+            {[1, 2, 3].map((s) => (
               <View
                 key={s}
                 style={[
@@ -250,6 +305,24 @@ export default function RegisterScreen() {
 
           {/* Step Content */}
           {renderStepContent()}
+          {step === 2 && (
+            <View style={{ height: 105 }}>
+              <WebView
+                key={attempt}
+                source={{ uri: challengeUrl }}
+                onMessage={({ nativeEvent }) => {
+                  if (nativeEvent.url === challengeUrl) setToken(nativeEvent.data);
+                }}
+                onError={() => {
+                  setToken('');
+                  Alert.alert(
+                    'Security check unavailable',
+                    'Go back and try again, or sign up at thetrickbook.com.',
+                  );
+                }}
+              />
+            </View>
+          )}
 
           {/* Continue/Submit Button */}
           <View style={styles.buttonContainer}>
@@ -259,9 +332,11 @@ export default function RegisterScreen() {
               fullWidth
               loading={isLoading}
               onPress={handleNext}
-              disabled={isLoading}
+              disabled={
+                isLoading || (step === 2 && !token) || (step === 3 && verificationCode.length !== 8)
+              }
             >
-              {step === 1 ? 'Continue' : 'Create Account'}
+              {step === 1 ? 'Continue' : step === 2 ? 'Send verification code' : 'Create Account'}
             </Button>
           </View>
 

@@ -9,6 +9,7 @@ import { useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -19,7 +20,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, IconButton } from '@/components/ui';
-import { forgotPassword } from '@/lib/api/auth';
 import { useThemeContext } from '@/lib/providers/ThemeProvider';
 import { useAuthStore } from '@/lib/stores/authStore';
 
@@ -57,28 +57,12 @@ export default function LoginScreen() {
     Alert.alert('Coming Soon', 'Google Sign-In will be available soon!');
   };
 
-  const handleForgotPassword = () => {
-    if (!email.trim()) {
-      Alert.alert('Email Required', 'Please enter your email address first');
-      return;
+  const handleForgotPassword = async () => {
+    try {
+      await Linking.openURL('https://thetrickbook.com/forgot-password');
+    } catch {
+      Alert.alert('Reset password', 'Open thetrickbook.com/forgot-password in your browser.');
     }
-    Alert.alert('Reset Password', `We'll send a reset link to ${email.trim()}`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Send Link',
-        onPress: async () => {
-          try {
-            await forgotPassword(email.trim().toLowerCase());
-            Alert.alert(
-              'Success',
-              'If an account exists, a reset link has been sent to your email',
-            );
-          } catch (error: any) {
-            Alert.alert('Error', error.message || 'Failed to send reset link');
-          }
-        },
-      },
-    ]);
   };
 
   const loading = isLoading || localLoading;
