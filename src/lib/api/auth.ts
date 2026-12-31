@@ -14,6 +14,8 @@ export interface LoginResponse {
 }
 
 export interface RegisterData {
+  challengeId: string;
+  verificationCode: string;
   name: string;
   email: string;
   password: string;
@@ -224,10 +226,17 @@ export async function appleSignIn(
 }
 
 /**
- * Request password reset
+ * Request a signup code without sending a password.
  */
-export async function forgotPassword(email: string): Promise<{ message: string }> {
-  return apiClient.post(ENDPOINTS.auth.forgotPassword, { email }, { skipAuth: true });
+export async function requestVerification(
+  email: string,
+  turnstileToken: string,
+): Promise<{ challengeId: string }> {
+  return apiClient.post(
+    ENDPOINTS.auth.requestVerification,
+    { email, turnstileToken },
+    { skipAuth: true },
+  );
 }
 
 /**

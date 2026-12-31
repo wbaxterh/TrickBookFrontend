@@ -61,10 +61,10 @@ export const ENDPOINTS = {
   // Auth
   auth: {
     login: '/auth', // POST - email, password -> { token }
-    register: '/users', // POST - name, email, password, sports
+    register: '/users',
+    requestVerification: '/users/request-verification',
     googleAuth: '/auth/google-auth', // POST - tokenId
     appleAuth: '/auth/apple-auth', // POST - identityToken, fullName, email
-    forgotPassword: '/users/forgot-password',
     resetPassword: '/users/reset-password',
   },
 
